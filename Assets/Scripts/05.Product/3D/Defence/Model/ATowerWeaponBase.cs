@@ -7,8 +7,11 @@ public abstract class ATowerWeaponBase : ITickable
     private Func<WorldPosition> _positionProvider;
     private Func<float> _rangeProvider;
     private Func<WorldPosition, float, AMonsterBase> _targetProvider;
+    private float _initialFireDelay;
+    private bool _hasStartedFiring;
 
-    private const float AttackIntervalRandomRate = 0.1f;
+    private const float InitialFireDelayMin = 0.5f;
+    private const float InitialFireDelayMax = 2f;
 
     public float AttackInterval { get; private set; }
     public float CooldownRemaining { get; private set; }
@@ -16,6 +19,9 @@ public abstract class ATowerWeaponBase : ITickable
     protected ATowerWeaponBase(float attackInterval)
     {
         AttackInterval = Math.Max(0.01f, attackInterval);
+
+        _initialFireDelay = InitialFireDelayMin +
+            (float)_random.NextDouble() * (InitialFireDelayMax - InitialFireDelayMin);
     }
 
     internal void Bind(Func<WorldPosition> positionProvider, Func<float> rangeProvider, Func<WorldPosition, float, AMonsterBase> targetProvider)
@@ -32,23 +38,42 @@ public abstract class ATowerWeaponBase : ITickable
             return;
         }
 
-        CooldownRemaining = Math.Max(0f, CooldownRemaining - deltaTime); 
-        if (CooldownRemaining > 0f)
-        {
-            return;
-        }
-
         AMonsterBase target = _targetProvider(_positionProvider(), _rangeProvider());
         if (target == null)
         {
             return;
         }
 
+        if (!_hasStartedFiring)
+        {
+            _hasStartedFiring = true;
+            CooldownRemaining = _initialFireDelay;
+            if (CooldownRemaining > 0f)
+            {
+                return;
+            }
+        }
+
+        CooldownRemaining = Math.Max(0f, CooldownRemaining - deltaTime);
+        if (CooldownRemaining > 0f)
+        {
+            return;
+        }
+
         Fire(target, _positionProvider());
 
-        double randomRate = (_random.NextDouble() * 2.0 - 1.0) * AttackIntervalRandomRate;
-        CooldownRemaining = AttackInterval * (float)(1.0 + randomRate);
+        CooldownRemaining = AttackInterval;
     }
 
     protected abstract void Fire(AMonsterBase target, WorldPosition origin);
+
+    protected void SetAttackInterval(float attackInterval)
+    {
+        AttackInterval = Math.Max(0.01f, attackInterval);
+    }
+
+    public void SetInitialFireDelay(float delay)
+    {
+        _initialFireDelay = Math.Max(0f, delay);
+    }
 }

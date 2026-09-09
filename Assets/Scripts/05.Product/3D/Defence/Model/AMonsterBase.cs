@@ -33,7 +33,8 @@ public abstract class AMonsterBase : ITickable, IDamageable
     public float MoveSpeed { get; protected set; }
     public bool IsDead { get; protected set; }
     public bool HasReachedGoal { get; protected set; }
-    public int Reward { get; protected set; }
+    public int Reward { get; protected set; }	
+	
     public WorldPosition Position { get; protected set; }
     public float HitRadius { get; set; }
     public float HitHeight { get; set; }

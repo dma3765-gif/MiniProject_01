@@ -3,8 +3,13 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
+/// <summary>
+/// 몬스터 웨이브 관리 클래스
+/// </summary>
 public class MonsterWaveManager : MonoBehaviour
 {
+    private const int START_WAVE_STAGE = 5; // 디버그용 시작 웨이브 인덱스, 0부터 시작 
+
     #region 인스펙터
     [SerializeField] private float _normalSpawnInterval = 0.35f;
     [SerializeField] private bool _autoStartNextWave = false;
@@ -15,8 +20,9 @@ public class MonsterWaveManager : MonoBehaviour
     private Transform _startPos;
     private Transform[] _waypoints;
     private readonly Dictionary<string, GameObject> _prefabMap = new Dictionary<string, GameObject>();
-    private int _waveIndex;
+    private int _waveIndex = START_WAVE_STAGE - 1;
     private bool _isRunning;
+    private bool _gameLost;
     private int _currentMonsterTotal;
     private int _currentMonsterKilled;
     private int _currentMonsterEscaped;
@@ -65,11 +71,12 @@ public class MonsterWaveManager : MonoBehaviour
         LoadMonsterPrefabs();
         MGameManager.Instance.DefenceManager.MonsterDied += OnMonsterDied;
         MGameManager.Instance.DefenceManager.MonsterReachedGoal += OnMonsterReachedGoal;
+        MGameManager.Instance.DefenceManager.GameLost += OnGameLost;
     }
 
     public void StartGame()
     {
-        if (_isRunning || _waveIndex >= MonsterDataStore.WaveList.Count)
+        if (_isRunning || _gameLost || _waveIndex >= MonsterDataStore.WaveList.Count)
         {
             return;
         }
@@ -81,7 +88,7 @@ public class MonsterWaveManager : MonoBehaviour
     {
         _isRunning = true;
 
-        while (_waveIndex < MonsterDataStore.WaveList.Count)
+        while (!_gameLost && _waveIndex < MonsterDataStore.WaveList.Count)
         {
             MonsterWaveData data = MonsterDataStore.WaveList[_waveIndex];
 
@@ -93,7 +100,12 @@ public class MonsterWaveManager : MonoBehaviour
             WaveStarted?.Invoke(data);
 
             yield return SpawnWave(data);
-            yield return new WaitUntil(() => MGameManager.Instance.DefenceManager.MonsterList.Count == 0);
+            yield return new WaitUntil(() => _gameLost || MGameManager.Instance.DefenceManager.MonsterList.Count == 0);
+            if (_gameLost)
+            {
+                _isRunning = false;
+                yield break;
+            }
 
             _waveIndex++;
 
@@ -102,6 +114,7 @@ public class MonsterWaveManager : MonoBehaviour
                 _isRunning = false;
                 WaveCleared?.Invoke(data);
                 GameCleared?.Invoke();
+                if (AudioManager.Instance != null) AudioManager.Instance.PlayVictory();
                 yield break;
             }
 
@@ -185,5 +198,22 @@ public class MonsterWaveManager : MonoBehaviour
 
         _currentMonsterEscaped++;
         MonsterProgressChanged?.Invoke(_currentMonsterTotal, _currentMonsterKilled, _currentMonsterEscaped);
+    }
+
+    private void OnGameLost()
+    {
+        _gameLost = true;
+        _isRunning = false;
+        StopAllCoroutines();
+    }
+
+    private void OnDestroy()
+    {
+        if (MGameManager.Instance != null)
+        {
+            MGameManager.Instance.DefenceManager.MonsterDied -= OnMonsterDied;
+            MGameManager.Instance.DefenceManager.MonsterReachedGoal -= OnMonsterReachedGoal;
+            MGameManager.Instance.DefenceManager.GameLost -= OnGameLost;
+        }
     }
 }

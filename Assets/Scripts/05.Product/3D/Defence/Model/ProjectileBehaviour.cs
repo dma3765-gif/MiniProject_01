@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// `Projectile` 모델의 위치를 Unity Transform에 동기화하고 히트 이펙트를 재생하는 뷰
+/// 투사체 모델 관리
 /// </summary>
 public sealed class ProjectileBehaviour : MonoBehaviour
 {

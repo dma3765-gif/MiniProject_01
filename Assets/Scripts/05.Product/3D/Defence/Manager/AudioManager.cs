@@ -2,8 +2,8 @@ using UnityEngine;
 using UnityEngine.Audio;
 
 /// <summary>
-/// 게임 효과음을 중앙에서 재생합니다.
-/// Inspector의 클립 목록만 교체하면 사운드를 변경할 수 있습니다.
+/// 게임 효과음을 중앙에서 재생
+/// Inspector의 클립 목록만 교체하면 사운드를 변경
 /// </summary>
 public sealed class AudioManager : MonoBehaviour
 {
@@ -12,9 +12,9 @@ public sealed class AudioManager : MonoBehaviour
     [Header("Output")]
     [SerializeField] private AudioMixerGroup _uiMixerGroup;
     [SerializeField] private AudioMixerGroup _sfxMixerGroup;
-    [SerializeField, Range(0f, 1f)] private float _uiVolume = 0.8f;
-    [SerializeField, Range(0f, 1f)] private float _sfxVolume = 0.7f;
-    [SerializeField, Range(0f, 1f)] private float _musicVolume = 0.45f;
+    [SerializeField, Range(0f, 1f)] private float _uiVolume = 0.6f;
+    [SerializeField, Range(0f, 1f)] private float _sfxVolume = 0.4f;
+    [SerializeField, Range(0f, 1f)] private float _musicVolume = 1f;
 
     [Header("Background Music")]
     [Tooltip("기본 파일: Music/Menu Music.mp3")]
@@ -27,8 +27,12 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip[] _menuSelectionClips;
 
     [Header("Tower Attack")]
-    [Tooltip("기본 후보: SFX/Towers/MachineGun/MG 1.wav ~ MG 14.wav")]
+    [Tooltip("기본 후보: SFX/Towers/Attack/LV 1 ~ 27 ~ wav")]
     [SerializeField] private AudioClip[] _towerAttackClips;
+
+    [Header("Tower Hit")]
+    [Tooltip("기본 후보: SFX/Towers/Hit/Tower_Hit_Random_01 ~ 05 wav")]
+    [SerializeField] private AudioClip[] _towerHitClips;
 
     [Header("Tower Upgrade")]
     [Tooltip("기본 후보: UI/TD Tower Upgrade.wav")]
@@ -41,8 +45,12 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip _towerSellClip;
 
     [Header("Monster Death")]
-    [Tooltip("기본 후보: SFX/Enemies Exploding/Enemies Exploding 1.wav ~ 5.wav")]
+    [Tooltip("기본 후보: SFX/Enemies Exploding/death01")]
     [SerializeField] private AudioClip[] _monsterDeathClips;
+
+    [Header("Boss Monster Death")]
+    [Tooltip("기본 후보: SFX/Enemies Exploding/deathBoss")]
+    [SerializeField] private AudioClip[] _bossMonsterDeathClips;
 
     [Header("Game Result and Escape")]
     [Tooltip("기본 파일: SFX/Base Attack/zone_enter.wav")]
@@ -77,16 +85,26 @@ public sealed class AudioManager : MonoBehaviour
     }
 
     public void PlayMenuSelection() { PlayRandom(_uiSource, _menuSelectionClips); }
-    public void PlayTowerAttack() { PlayRandom(_sfxSource, _towerAttackClips); }
+    public void PlayTowerAttack(int index = 0) { PlayIndex(_sfxSource, _towerAttackClips, index); }
+    public void PlayTowerHit() { PlayRandom(_sfxSource, _towerHitClips); }
     public void PlayTowerUpgrade() { Play(_uiSource, _towerUpgradeClip); }
     public void PlayTowerConstruction() { Play(_sfxSource, _towerConstructionClip); }
     public void PlayTowerSell() { Play(_uiSource, _towerSellClip); }
     public void PlayMonsterDeath() { PlayRandom(_sfxSource, _monsterDeathClips); }
+    public void PlayBossMonsterDeath() { PlayRandom(_sfxSource, _bossMonsterDeathClips); }
     public void PlayMonsterReachedGoal() { Play(_sfxSource, _monsterReachedGoalClip); }
     public void PlayDefeat() { Play(_uiSource, _defeatClip); }
     public void PlayVictory() { Play(_uiSource, _victoryClip); }
     public void PlayMenuMusic() { PlayMusic(_menuMusicClip); }
     public void PlayGameMusic() { PlayMusic(_gameMusicClip); }
+
+    public void SetGameMusicClip(AudioClip clip)
+    {
+        if (clip != null)
+        {
+            _gameMusicClip = clip;
+        }
+    }
 
     private void PlayMusic(AudioClip clip)
     {
@@ -124,8 +142,20 @@ public sealed class AudioManager : MonoBehaviour
         Play(source, clip);
     }
 
+    private static void PlayIndex(AudioSource source, AudioClip[] clips, int index)
+    {
+        if (clips == null || clips.Length == 0) return;
+        AudioClip clip = clips[index % clips.Length];
+        Play(source, clip);
+    }
+
 #if UNITY_EDITOR
     private void OnValidate()
+    {
+        ApplyDefaultClipsInEditor();
+    }
+
+    public void ApplyDefaultClipsInEditor()
     {
         _menuMusicClip = LoadClip("Assets/Resource/Audio/Music/Menu Music.mp3");
         _gameMusicClip = LoadClip("Assets/Resource/Audio/Music/Game Music.mp3");
@@ -142,18 +172,56 @@ public sealed class AudioManager : MonoBehaviour
         };
         _towerAttackClips = new[]
         {
-            LoadClip("Assets/Resource/Audio/SFX/Towers/MachineGun/MG 1.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Towers/MachineGun/MG 2.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Towers/MachineGun/MG 3.wav")
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L01_Piston_Igniter_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L02_Piston_Igniter_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L03_Piston_Igniter_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L04_Twin_Gear_Launch_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L05_Twin_Gear_Launch_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L06_Twin_Gear_Launch_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L07_Pressure_Cannon_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L08_Pressure_Cannon_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L09_Pressure_Cannon_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L10_Chain_Chamber_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L11_Chain_Chamber_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L12_Chain_Chamber_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L13_Rotary_Furnace_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L14_Rotary_Furnace_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L15_Rotary_Furnace_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L16_Servo_Catapult_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L17_Servo_Catapult_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L18_Servo_Catapult_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L19_Mag-Lock_Ember_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L20_Mag-Lock_Ember_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L21_Mag-Lock_Ember_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L22_Hydraulic_Ram_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L23_Hydraulic_Ram_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L24_Hydraulic_Ram_V3.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L25_Reactor_Pulse_V1.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L26_Reactor_Pulse_V2.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Attack/Tower_Fire_L27_Reactor_Pulse_V3.wav"),
+        };
+        _towerHitClips = new[]
+        {
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Hit/Tower_Hit_Random_01_Deep_Core_Burst.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Hit/Tower_Hit_Random_02_Iron_Shock.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Hit/Tower_Hit_Random_03_Ground_Rumble.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Hit/Tower_Hit_Random_04_Furnace_Pop.wav"),
+            LoadClip("Assets/Resource/Audio/SFX/Towers/Hit/Tower_Hit_Random_05_Compressed_Detonation.wav")
         };
         _monsterDeathClips = new[]
         {
-            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 1.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 2.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 3.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 4.wav"),
-            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 5.wav")
+            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/death01.wav"),
+            //LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 1.wav"),
+            //LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 2.wav"),
+            //LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 3.wav"),
+            //LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 4.wav"),
+            //LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/Enemies Exploding 5.wav")
         };
+        _bossMonsterDeathClips = new[]
+        {
+            LoadClip("Assets/Resource/Audio/SFX/Enemies Exploding/deathBoss.wav")
+        };
+        UnityEditor.EditorUtility.SetDirty(this);
     }
 
     private static AudioClip LoadClip(string path)

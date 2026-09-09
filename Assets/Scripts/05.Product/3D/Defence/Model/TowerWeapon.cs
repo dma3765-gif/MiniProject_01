@@ -30,4 +30,14 @@ public class TowerWeapon : ATowerWeaponBase
         Projectile projectile = new Projectile(origin, target, () => target.Position, ProjectileSpeed, Damage, TurningSpeed, ArcHeight, BoostTime, BoostVerticalSpeed);
         ProjectileCreated?.Invoke(projectile);
     }
+
+    public void SetDamage(float damage)
+    {
+        Damage = Math.Max(0f, damage);
+    }
+
+    public void SetAttackInterval(float attackInterval)
+    {
+        base.SetAttackInterval(attackInterval);
+    }
 }

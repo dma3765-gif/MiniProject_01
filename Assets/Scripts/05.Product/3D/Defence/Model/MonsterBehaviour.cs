@@ -2,8 +2,12 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+/// <summary>
+/// 몬스터 행동제어 클래스
+/// </summary>
 public sealed class MonsterBehaviour : MonoBehaviour
 {
+    #region 인스펙터
     [Header("Monster Stats")]
     [SerializeField, Min(1f)] private float _maxHp = 100f;
     [SerializeField, Min(0f)] private float _moveSpeed = 2f;
@@ -27,7 +31,9 @@ public sealed class MonsterBehaviour : MonoBehaviour
     [SerializeField] private float _bossHpBarHeight = 1.0f;
 
     [SerializeField] private Transform[] _waypoints;
+    #endregion
 
+    #region 내부 변수
     private Canvas _hpCanvas;
     private Image _hpFill;
     private RectTransform _hpFillRect;
@@ -37,7 +43,8 @@ public sealed class MonsterBehaviour : MonoBehaviour
     private bool _deathStarted;
     private float _deathTime;
     private Vector3 _lastPosition;
-    private bool _goalReported;
+    private bool _goalReported; 
+    #endregion
 
     public Monster Model { get; private set; }
 

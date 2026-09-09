@@ -1,5 +1,9 @@
 using UnityEngine;
+using TMPro;
 
+/// <summary>
+/// 게임 매니저 클래스
+/// </summary>
 public class MGameManager : MonoBehaviour
 {
     [SerializeField] private int _initialGold = 100;
@@ -12,10 +16,43 @@ public class MGameManager : MonoBehaviour
     [SerializeField] private float _placementHeightOffset = 0f;
     [SerializeField, Min(1)] private int _placementSnapDivision = 4;
 
+    [Header("UI")]
+    [Tooltip("Assign Resource/Font/NotoSansKR-VariableFont_wght SDF.asset.")]
+    [SerializeField] private TMP_FontAsset _uiFont;
+
+    [Header("Audio")]
+    [Tooltip("게임 씬용 배경음입니다. 빌드에 포함되도록 씬에서 직접 참조합니다.")]
+    [SerializeField] private AudioClip _gameMusicClip;
+
     public static MGameManager Instance { get; private set; }
     public DefenceManager DefenceManager { get; private set; }
     public MonsterWaveManager WaveManager { get; private set; }
     public TowerPlacementManager PlacementManager { get; private set; }
+    public TowerSelectionManager SelectionManager { get; private set; }
+    public AudioManager AudioManager { get; private set; }
+    public TMP_FontAsset UIFont { get { return _uiFont; } }
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (_uiFont == null)
+        {
+            _uiFont = UnityEditor.AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/Resource/Font/NotoSansKR-VariableFont_wght SDF.asset");
+        }
+
+        if (_gameMusicClip == null)
+        {
+            _gameMusicClip = UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/Resource/Audio/Music/Game Music.mp3");
+        }
+
+        AudioManager audioManager = GetComponent<AudioManager>();
+        if (audioManager == null)
+        {
+            audioManager = gameObject.AddComponent<AudioManager>();
+        }
+        audioManager.ApplyDefaultClipsInEditor();
+    }
+#endif
 
     private void Awake()
     {
@@ -26,6 +63,12 @@ public class MGameManager : MonoBehaviour
         }
 
         Instance = this;
+        AudioManager = GetComponent<AudioManager>();
+        if (AudioManager == null)
+        {
+            AudioManager = gameObject.AddComponent<AudioManager>();
+        }
+        AudioManager.SetGameMusicClip(_gameMusicClip);
         DefenceManager = new DefenceManager(_initialGold, _initialLives);
         DefenceManager.Init();
 
@@ -42,10 +85,18 @@ public class MGameManager : MonoBehaviour
             PlacementManager = gameObject.AddComponent<TowerPlacementManager>();
         }
         PlacementManager.Init(_towerPrefab, _placementCamera, _towerSpacing, _placementHeightOffset, _placementSnapDivision);
+
+        SelectionManager = GetComponent<TowerSelectionManager>();
+        if (SelectionManager == null)
+        {
+            SelectionManager = gameObject.AddComponent<TowerSelectionManager>();
+        }
+        SelectionManager.Init(_placementCamera);
     }
 
     private void Start()
     {
+        AudioManager.PlayGameMusic();
         DefenceManager.Main();
     }
 

@@ -5,9 +5,12 @@ using UnityEngine.UI;
 
 public class UIGameMenuManager : MonoBehaviour
 {
+    #region 인스펙터
     [Header("UI Control")]
     [SerializeField] private GameObject uiCanvas;
+    #endregion
 
+    #region 내부변수
     private GameObject _pnlLeft;
     private GameObject _pnlBottom;
     private Button _btnBuildTower;
@@ -15,8 +18,9 @@ public class UIGameMenuManager : MonoBehaviour
     private TextMeshProUGUI _lblGold;
     private TextMeshProUGUI _lblStage;
     private TextMeshProUGUI _lblKill;
-    private TextMeshProUGUI _lblLife;
-    
+    private TextMeshProUGUI _lblLife; 
+    #endregion
+
     private void Awake()
     {
         if (uiCanvas == null)
@@ -26,7 +30,7 @@ public class UIGameMenuManager : MonoBehaviour
 
         if (uiCanvas == null)
         {
-            CPrint.Error("UI Canvas 를 찾을 수 없습니다", this);
+            CPrint.Error("UI Canvas 를 찾을 수 없습니다 => 인스펙터 확인", this);
             return;
         }
 
@@ -61,8 +65,8 @@ public class UIGameMenuManager : MonoBehaviour
 
         SetGold(defence.Gold);
         SetLife(defence.Lives);
-        if (_lblStage != null) _lblStage.text = "Stage: 1-1 / 35";
-        if (_lblKill != null) _lblKill.text = "Kill: 0";
+        if (_lblStage != null) _lblStage.text = "1-1";
+        if (_lblKill != null) _lblKill.text = "0";
     }
 
     private void OnDestroy()
@@ -87,6 +91,7 @@ public class UIGameMenuManager : MonoBehaviour
             return;
         }
 
+        MGameManager.Instance.AudioManager.PlayMenuSelection();
         MGameManager.Instance.PlacementManager.BeginPlacement();
     }
 
@@ -97,6 +102,7 @@ public class UIGameMenuManager : MonoBehaviour
             return;
         }
 
+        MGameManager.Instance.AudioManager.PlayMenuSelection();
         MGameManager.Instance.WaveManager.StartGame();
     }
 
@@ -105,8 +111,14 @@ public class UIGameMenuManager : MonoBehaviour
         if (_btnStartWave != null) _btnStartWave.interactable = false;
         if (_lblStage != null)
         {
-            string waveText = data.IsBoss ? "BOSS" : data.WaveInLevel.ToString();
-            _lblStage.text = $"Stage: {data.Level}-{waveText} / {data.TotalWave}:35";
+            if (data.IsBoss)
+            {
+                _lblStage.text = $"BOSS {data.Level}";
+            }
+            else
+            {
+                _lblStage.text = $"{data.Level}-{data.WaveInLevel.ToString()}";
+            }
         }
         SetUI_RunMode();
     }
@@ -126,24 +138,24 @@ public class UIGameMenuManager : MonoBehaviour
             return;
         }
 
-        _lblKill.text = $"Kill: {killed} / {total}  Miss: {escaped}";
+        _lblKill.text = $"{killed} / {total} ({escaped})";
     }
 
     private void OnGameCleared()
     {
-        if (_lblStage != null) _lblStage.text = "Stage: CLEAR";
+        if (_lblStage != null) _lblStage.text = "CLEAR";
         if (_btnStartWave != null) _btnStartWave.interactable = false;
         SetUI_ReadyMode();
     }
 
     private void SetGold(int gold)
     {
-        if (_lblGold != null) _lblGold.text = $"Gold: {gold}";
+        if (_lblGold != null) _lblGold.text = $"{gold}";
     }
 
     private void SetLife(int life)
     {
-        if (_lblLife != null) _lblLife.text = $"Life: {life}";
+        if (_lblLife != null) _lblLife.text = $"{life}";
     }
 
     private void SetUI_EditMode()

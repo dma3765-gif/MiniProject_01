@@ -1,26 +1,34 @@
 using System;
 
 /// <summary>
-/// 투사체의 이동(호밍, 포물선), 충돌 판정 및 피해 처리를 담당
+/// 투사체의 이동, 충돌 판정 및 피해 처리를 담당
 /// </summary>
 public sealed class Projectile : ITickable
 {
     private readonly IDamageable _target;
     private readonly Func<WorldPosition> _targetPositionProvider;
+
     private static readonly System.Random _rng = new System.Random();
+
     private float _turningSpeedDeg = 360f;
+
     private float _dirX;
     private float _dirY;
     private float _dirZ;
+
     private float _arcHeight = 0f;
     private float _gravity = 9.81f;
+
     private float _velX;
     private float _velY;
     private float _velZ;
+
     private bool _isBoosting;
     private float _boostRemaining;
     private float _boostSpeed;
-    
+
+    private const float ZERO_THRESHOLD = 1e-6f; // 0.0001f
+
 
     public WorldPosition Position { get; private set; }
     public float Speed { get; private set; }
@@ -49,7 +57,7 @@ public sealed class Projectile : ITickable
             float dz = tp.Z - Position.Z;
             dy += _arcHeight;
             float len = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            if (len <= 1e-6f)
+            if (len <= ZERO_THRESHOLD)
             {
                 _dirX = 0f; _dirY = 0f; _dirZ = 1f;
             }
@@ -104,7 +112,7 @@ public sealed class Projectile : ITickable
                     float dzInit = tpInit.Z - Position.Z;
                     dyInit += _arcHeight;
                     float lenInit = (float)Math.Sqrt(dxInit * dxInit + dyInit * dyInit + dzInit * dzInit);
-                    if (lenInit <= 1e-6f)
+                    if (lenInit <= ZERO_THRESHOLD)
                     {
                         _dirX = 0f; _dirY = 0f; _dirZ = 1f;
                     }
@@ -133,15 +141,15 @@ public sealed class Projectile : ITickable
         float desiredY = targetPosition.Y - Position.Y;
         float desiredZ = targetPosition.Z - Position.Z;
         float desiredLen = (float)Math.Sqrt(desiredX * desiredX + desiredY * desiredY + desiredZ * desiredZ);
-        if (desiredLen > 1e-6f)
+        if (desiredLen > ZERO_THRESHOLD)
         {
             desiredX /= desiredLen; desiredY /= desiredLen; desiredZ /= desiredLen;
         }
 
         float vlen = (float)Math.Sqrt(_velX * _velX + _velY * _velY + _velZ * _velZ);
-        float curX = _velX / Math.Max(1e-6f, vlen);
-        float curY = _velY / Math.Max(1e-6f, vlen);
-        float curZ = _velZ / Math.Max(1e-6f, vlen);
+        float curX = _velX / Math.Max(ZERO_THRESHOLD, vlen);
+        float curY = _velY / Math.Max(ZERO_THRESHOLD, vlen);
+        float curZ = _velZ / Math.Max(ZERO_THRESHOLD, vlen);
 
         float dot = curX * desiredX + curY * desiredY + curZ * desiredZ;
         dot = Math.Max(-1f, Math.Min(1f, dot));
@@ -149,7 +157,7 @@ public sealed class Projectile : ITickable
         float maxTurn = _turningSpeedDeg * (float)Math.PI / 180f * deltaTime;
         float newDirX = curX, newDirY = curY, newDirZ = curZ;
 
-        if (angleBetween <= maxTurn || angleBetween <= 1e-6f)
+        if (angleBetween <= maxTurn || angleBetween <= ZERO_THRESHOLD)
         {
             newDirX = desiredX; newDirY = desiredY; newDirZ = desiredZ;
         }
@@ -157,7 +165,7 @@ public sealed class Projectile : ITickable
         {
             float t = maxTurn / angleBetween;
             float sinTotal = (float)Math.Sin(angleBetween);
-            if (sinTotal > 1e-6f)
+            if (sinTotal > ZERO_THRESHOLD)
             {
                 float s1 = (float)Math.Sin((1 - t) * angleBetween) / sinTotal;
                 float s2 = (float)Math.Sin(t * angleBetween) / sinTotal;
@@ -165,7 +173,7 @@ public sealed class Projectile : ITickable
                 newDirY = s1 * curY + s2 * desiredY;
                 newDirZ = s1 * curZ + s2 * desiredZ;
                 float nl = (float)Math.Sqrt(newDirX * newDirX + newDirY * newDirY + newDirZ * newDirZ);
-                if (nl > 1e-6f) { newDirX /= nl; newDirY /= nl; newDirZ /= nl; }
+                if (nl > ZERO_THRESHOLD) { newDirX /= nl; newDirY /= nl; newDirZ /= nl; }
             }
             else
             {
@@ -188,53 +196,18 @@ public sealed class Projectile : ITickable
         float nextZ = Position.Z + _velZ * deltaTime;
         float moveDistThisTick = (float)Math.Sqrt((_velX * deltaTime) * (_velX * deltaTime) + (_velY * deltaTime) * (_velY * deltaTime) + (_velZ * deltaTime) * (_velZ * deltaTime));
 
-        if (distanceToTarget <= moveDistThisTick)
+        float hitT;
+        bool hasHitTarget = TryGetSegmentHit(prevPos, new WorldPosition(nextX, nextY, nextZ), _target.Position, _target.HitRadius, out hitT);
+        if (hasHitTarget || distanceToTarget <= moveDistThisTick)
         {
-            
-            try
+            if (hasHitTarget)
             {
-                if (_target != null)
-                {
-                    WorldPosition center = _target.Position;
-                    float radius = 0.5f;
-                    try { radius = _target.HitRadius; } catch { }
-
-                    
-                    float px = prevPos.X; float py = prevPos.Y; float pz = prevPos.Z;
-                    float cx = center.X; float cy = center.Y; float cz = center.Z;
-                    float sx = nextX - px; float sy = nextY - py; float sz = nextZ - pz;
-
-                    float ox = px - cx; float oy = py - cy; float oz = pz - cz;
-
-                    float a = sx * sx + sy * sy + sz * sz;
-                    float b = 2f * (sx * ox + sy * oy + sz * oz);
-                    float c = ox * ox + oy * oy + oz * oz - radius * radius;
-                    float disc = b * b - 4f * a * c;
-                    float chosenT = float.NaN;
-                    if (disc >= 0f && a > 1e-6f)
-                    {
-                        float sqrtD = (float)Math.Sqrt(disc);
-                        float t1 = (-b - sqrtD) / (2f * a);
-                        float t2 = (-b + sqrtD) / (2f * a);
-                        if (t1 >= 0f && t1 <= 1f) chosenT = t1;
-                        else if (t2 >= 0f && t2 <= 1f) chosenT = t2;
-                    }
-
-                    if (float.IsNaN(chosenT))
-                    {
-                        Position = new WorldPosition(center.X, center.Y, center.Z);
-                    }
-                    else
-                    {
-                        Position = new WorldPosition(px + sx * chosenT, py + sy * chosenT, pz + sz * chosenT);
-                    }
-                }
-                else
-                {
-                    Position = targetPosition;
-                }
+                Position = new WorldPosition(
+                    prevPos.X + (nextX - prevPos.X) * hitT,
+                    prevPos.Y + (nextY - prevPos.Y) * hitT,
+                    prevPos.Z + (nextZ - prevPos.Z) * hitT);
             }
-            catch
+            else
             {
                 Position = targetPosition;
             }
@@ -253,4 +226,33 @@ public sealed class Projectile : ITickable
             Position = new WorldPosition(nextX, nextY, nextZ);
         }
     }
+
+    private static bool TryGetSegmentHit(WorldPosition start, WorldPosition end, WorldPosition center, float radius, out float hitT)
+    {
+        radius = Math.Max(0.05f, radius);
+        float sx = end.X - start.X;
+        float sy = end.Y - start.Y;
+        float sz = end.Z - start.Z;
+        float ox = start.X - center.X;
+        float oy = start.Y - center.Y;
+        float oz = start.Z - center.Z;
+        float a = sx * sx + sy * sy + sz * sz;
+        float b = 2f * (sx * ox + sy * oy + sz * oz);
+        float c = ox * ox + oy * oy + oz * oz - radius * radius;
+        float discriminant = b * b - 4f * a * c;
+        if (a <= ZERO_THRESHOLD || discriminant < 0f)
+        {
+            hitT = 0f;
+            return false;
+        }
+
+        float sqrt = (float)Math.Sqrt(discriminant);
+        float first = (-b - sqrt) / (2f * a);
+        float second = (-b + sqrt) / (2f * a);
+        hitT = first >= 0f && first <= 1f ? first : second;
+        return hitT >= 0f && hitT <= 1f;
+    }
+
+
+
 }

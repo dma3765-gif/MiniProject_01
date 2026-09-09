@@ -17,10 +17,12 @@ public class DefenceManager : AManagerBase
     public event Action<int> LivesChanged;
     public event Action<AMonsterBase> MonsterDied;
     public event Action<AMonsterBase> MonsterReachedGoal;
+    public event Action GameLost;
+    private bool _isGameLost;
 
     public DefenceManager(int initialGold = 100, int initialLives = 20)
     {
-        Gold = Math.Max(0, initialGold);
+        Gold = 10000; // Math.Max(0, initialGold);
         Lives = Math.Max(0, initialLives);
     }
 
@@ -45,6 +47,19 @@ public class DefenceManager : AManagerBase
         {
             SubscribeWeapon(tower.WeaponList[i]);
         }
+    }
+
+    public bool TrySpendGold(int amount)
+    {
+        amount = Math.Max(0, amount);
+        if (Gold < amount)
+        {
+            return false;
+        }
+
+        Gold -= amount;
+        GoldChanged?.Invoke(Gold);
+        return true;
     }
 
     public void AddMonster(AMonsterBase monster)
@@ -91,7 +106,7 @@ public class DefenceManager : AManagerBase
         }
     }
 
-    private AMonsterBase FindNearestMonster(WorldPosition origin, float range)
+    private AMonsterBase FindNearestMonster(WorldPosition origin, float range, IReadOnlyCollection<AMonsterBase> excludedTargets)
     {
         AMonsterBase nearest = null;
         float nearestDistance = range;
@@ -100,6 +115,11 @@ public class DefenceManager : AManagerBase
         {
             AMonsterBase monster = _monsterList[i];
             if (monster.IsDead || monster.HasReachedGoal)
+            {
+                continue;
+            }
+
+            if (IsExcluded(monster, excludedTargets))
             {
                 continue;
             }
@@ -115,8 +135,36 @@ public class DefenceManager : AManagerBase
         return nearest;
     }
 
+    private static bool IsExcluded(AMonsterBase monster, IReadOnlyCollection<AMonsterBase> excludedTargets)
+    {
+        if (excludedTargets == null)
+        {
+            return false;
+        }
+
+        foreach (AMonsterBase excluded in excludedTargets)
+        {
+            if (excluded == monster)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void OnMonsterDied(AMonsterBase monster)
     {
+        if (AudioManager.Instance != null)
+        {
+            if (monster?.MonsterType == EnumMonsterType.Boss)
+            {
+                AudioManager.Instance.PlayBossMonsterDeath();
+            }
+            else
+            {
+                AudioManager.Instance.PlayMonsterDeath();
+            }            
+        }
         Gold += monster.Reward;
         GoldChanged?.Invoke(Gold);
         MonsterDied?.Invoke(monster);
@@ -124,13 +172,30 @@ public class DefenceManager : AManagerBase
 
     private void OnMonsterReachedGoal(AMonsterBase monster)
     {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayMonsterReachedGoal();
+        }
         Lives = Math.Max(0, Lives - 1);
         LivesChanged?.Invoke(Lives);
         MonsterReachedGoal?.Invoke(monster);
+        if (Lives == 0 && !_isGameLost)
+        {
+            _isGameLost = true;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayDefeat();
+            }
+            GameLost?.Invoke();
+        }
     }
 
     private void OnTowerSold(ATowerBase tower)
     {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayTowerSell();
+        }
         Gold += tower.SellPrice;
         GoldChanged?.Invoke(Gold);
     }

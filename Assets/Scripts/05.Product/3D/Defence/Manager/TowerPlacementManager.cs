@@ -56,7 +56,7 @@ public class TowerPlacementManager : MonoBehaviour
 
         UpdatePreview();
 
-        if (Input.GetMouseButtonDown(0) && !IsPointerOverUI() && _canBuild)
+        if (Input.GetMouseButtonDown(0) && !IsPointerOverBlockingUI() && _canBuild)
         {
             BuildTower();
         }
@@ -251,6 +251,10 @@ public class TowerPlacementManager : MonoBehaviour
 
         GameObject tower = Instantiate(_towerPrefab, position, rotation, _towerArea);
         tower.name = _towerPrefab.name + "_" + (_towerArea.childCount).ToString("00");
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayTowerConstruction();
+        }
 
         ClearPlacementLine();
         Destroy(_previewTower);
@@ -586,9 +590,30 @@ public class TowerPlacementManager : MonoBehaviour
         return result;
     }
 
-    private bool IsPointerOverUI()
+    private static bool IsPointerOverBlockingUI()
     {
-        return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+        {
+            return false;
+        }
+
+        PointerEventData eventData = new PointerEventData(EventSystem.current)
+        {
+            position = Input.mousePosition
+        };
+        List<RaycastResult> results = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(eventData, results);
+        for (int i = 0; i < results.Count; i++)
+        {
+            GameObject hitObject = results[i].gameObject;
+            if (hitObject.GetComponentInParent<UnityEngine.UI.Selectable>() != null ||
+                hitObject.GetComponentInParent<UnityEngine.EventSystems.EventTrigger>() != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnDisable()
