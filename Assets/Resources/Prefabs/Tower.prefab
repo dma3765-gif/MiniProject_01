@@ -258,7 +258,7 @@ GameObject:
   - component: {fileID: 2966198345693888085}
   - component: {fileID: 7048520454018844135}
   - component: {fileID: 7268946752584956816}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: TowerBottom
   m_TagString: Untagged
   m_Icon: {fileID: 0}
