@@ -22,7 +22,7 @@ public class DefenceManager : AManagerBase
 
     public DefenceManager(int initialGold = 100, int initialLives = 20)
     {
-        Gold = 10000; // Math.Max(0, initialGold);
+        Gold = Math.Max(0, initialGold);
         Lives = Math.Max(0, initialLives);
     }
 
@@ -255,5 +255,11 @@ public class DefenceManager : AManagerBase
             }
         }
         _playerTowerList.RemoveAt(index);
+    }
+
+    internal void AddGold(int goldToAdd)
+    {
+        Gold += Math.Max(0, goldToAdd);
+        GoldChanged?.Invoke(Gold);
     }
 }

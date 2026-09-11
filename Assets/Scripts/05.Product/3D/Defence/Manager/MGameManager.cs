@@ -6,6 +6,8 @@ using TMPro;
 /// </summary>
 public class MGameManager : MonoBehaviour
 {
+    [SerializeField, Min(0.1f)] private float _gameSpeed = 1f;
+
     [SerializeField] private int _initialGold = 100;
     [SerializeField] private int _initialLives = 10;
 
@@ -32,6 +34,12 @@ public class MGameManager : MonoBehaviour
     public AudioManager AudioManager { get; private set; }
     public GameStateMenuManager StateMenuManager { get; private set; }
     public TMP_FontAsset UIFont { get { return _uiFont; } }
+    public float GameSpeed
+    {
+        get { return _gameSpeed; }
+    }
+
+
 
 #if UNITY_EDITOR
     private void OnValidate()
@@ -99,12 +107,15 @@ public class MGameManager : MonoBehaviour
         {
             StateMenuManager = gameObject.AddComponent<GameStateMenuManager>();
         }
+
+        SetGameSpeed(_gameSpeed);
     }
 
     private void Start()
     {
         AudioManager.PlayGameMusic();
         DefenceManager.Main();
+        SetGameSpeed(_gameSpeed);
     }
 
     private void Update()
@@ -118,5 +129,11 @@ public class MGameManager : MonoBehaviour
         {
             Instance = null;
         }
+    }
+
+    public void SetGameSpeed(float speed)
+    {
+        _gameSpeed = Mathf.Max(0.1f, speed);
+        Time.timeScale = _gameSpeed;
     }
 }

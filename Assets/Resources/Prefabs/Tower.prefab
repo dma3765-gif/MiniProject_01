@@ -182,7 +182,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 459e8534fb3e7c6438779274b3c59e69, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _attackRange: 50
+  _attackRange: 40
   _sellPrice: 50
   _level: 0
   _levelMaterials:
@@ -214,27 +214,35 @@ MonoBehaviour:
   - {fileID: 2100000, guid: e62467fb2ccb07445ac00358274f5e56, type: 2}
   - {fileID: 2100000, guid: 32655d55dfce4af478c41931ba17f4b5, type: 2}
   - {fileID: 2100000, guid: b722eff1356bf5845802cef9b3164b54, type: 2}
-  _baseDamageMin: 8
-  _baseDamageMax: 14
-  _damageGrowthMin: 2
-  _damageGrowthMax: 5
+  _baseDamageMin: 45
+  _baseDamageMax: 80
+  _damageGrowthMin: 7
+  _damageGrowthMax: 15
   _sellInvestmentRate: 0.65
   _combatValueRate: 0.25
-  _tierAttackIntervalMultipliers:
-  - 1.15
+  _attackSpeedDamageReferenceInterval: 2.25
+  _tierDamageMultipliers:
   - 1
-  - 0.85
-  - 0.7
+  - 1.12
+  - 1.25
+  - 1.45
+  _tierAttackRangeBonus:
+  - 0
+  - 5
+  - 10
+  - 15
   _upgradeLevels: []
   _orbitRadius: 1.5
   _orbitClearance: 0.5
   _fitOrbitToTowerBase: 1
-  _rotationSpeed: 120
+  _rotationSpeed: 60
   _weaponPrefabs:
   - {fileID: 2644083184305433293, guid: dda47889215614f4ea92cebd201380b5, type: 3}
   _damage: 1
   _attackInterval: 0.5
   _projectileSpeed: 80
+  _projectileSpeedMin: 23
+  _projectileSpeedReferenceInterval: 2.5
   _arcHeight: 1
   _boostTime: 0.5
   _boostVerticalSpeed: 20

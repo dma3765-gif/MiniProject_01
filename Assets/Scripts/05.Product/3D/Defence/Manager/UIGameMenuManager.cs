@@ -13,6 +13,7 @@ public class UIGameMenuManager : MonoBehaviour
     #region 내부변수
     private GameObject _pnlLeft;
     private GameObject _pnlBottom;
+    private GameObject _pnlDebugWave;
     private Button _btnBuildTower;
     private Button _btnStartWave;
     private TextMeshProUGUI _lblGold;
@@ -20,7 +21,10 @@ public class UIGameMenuManager : MonoBehaviour
     private TextMeshProUGUI _lblKill;
     private TextMeshProUGUI _lblLife;
     private TMP_InputField _txtDebugWaveIndex;
-    private Button _btnDebugWave; 
+    private TMP_InputField _txtAddGold;
+    private Button _btnDebugWave;
+    private Button _btnAddGold;
+    private TMP_InputField _txtGameSpeed;
     #endregion
 
     private void Awake()
@@ -38,18 +42,43 @@ public class UIGameMenuManager : MonoBehaviour
 
         _pnlLeft = uiCanvas.transform.Find("pnlLeft")?.gameObject;
         _pnlBottom = uiCanvas.transform.Find("pnlBottom")?.gameObject;
+        _pnlDebugWave = uiCanvas.transform.Find("pnlLeft/pnlDebugWave")?.gameObject;
+
         _btnBuildTower = uiCanvas.transform.Find("pnlLeft/btnBuildTower")?.GetComponent<Button>();
         _btnStartWave = uiCanvas.transform.Find("pnlLeft/btnStartWave")?.GetComponent<Button>();
+
         _lblGold = uiCanvas.transform.Find("pnlBottom/lblGold")?.GetComponent<TextMeshProUGUI>();
         _lblStage = uiCanvas.transform.Find("pnlBottom/lblStage")?.GetComponent<TextMeshProUGUI>();
         _lblKill = uiCanvas.transform.Find("pnlBottom/lblKill")?.GetComponent<TextMeshProUGUI>();
         _lblLife = uiCanvas.transform.Find("pnlBottom/lblLife")?.GetComponent<TextMeshProUGUI>();
+        
         _txtDebugWaveIndex = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/txtWaveIndex")?.GetComponent<TMP_InputField>();
+        _txtAddGold = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/txtAddGold")?.GetComponent<TMP_InputField>();
         _btnDebugWave = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/btnMoveWave")?.GetComponent<Button>();
+        _btnAddGold = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/btnAddGold")?.GetComponent<Button>();
+        _txtGameSpeed = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/txtGameSpeed")?.GetComponent<TMP_InputField>();
 
         if (_btnBuildTower != null) _btnBuildTower.onClick.AddListener(ClickBuild);
         if (_btnStartWave != null) _btnStartWave.onClick.AddListener(ClickStartWave);
         if (_btnDebugWave != null) _btnDebugWave.onClick.AddListener(ClickDebugWave);
+
+        if (_btnAddGold != null) _btnAddGold.onClick.AddListener(() =>
+        {
+            if (MGameManager.Instance == null || _txtAddGold == null)
+            {
+                return;
+            }
+            if (!int.TryParse(_txtAddGold.text, out int goldToAdd))
+            {
+                return;
+            }
+            MGameManager.Instance.DefenceManager.AddGold(goldToAdd);
+        });
+
+        if (_txtGameSpeed != null)
+        {
+            _txtGameSpeed.onEndEdit.AddListener(ChangeGameSpeed);
+        }
     }
 
     private void Start()
@@ -72,6 +101,29 @@ public class UIGameMenuManager : MonoBehaviour
         SetLife(defence.Lives);
         if (_lblStage != null) _lblStage.text = "1-1";
         if (_lblKill != null) _lblKill.text = "0";
+    }
+
+    private void Update()
+    {
+        bool isCtrl =
+            Input.GetKey(KeyCode.LeftControl) ||
+            Input.GetKey(KeyCode.RightControl);
+
+        if (isCtrl && Input.GetKeyDown(KeyCode.C))
+        {
+            ToggleDebugPanel();
+        }
+    }
+
+    private void ToggleDebugPanel()
+    {
+        if (_pnlDebugWave == null)
+        {
+            return;
+        }
+
+        _pnlDebugWave.SetActive(
+            !_pnlDebugWave.activeSelf);
     }
 
     private void OnDestroy()
@@ -98,6 +150,7 @@ public class UIGameMenuManager : MonoBehaviour
 
         MGameManager.Instance.AudioManager.PlayMenuSelection();
         MGameManager.Instance.PlacementManager.BeginPlacement();
+        MGameManager.Instance.SelectionManager.ClearSelection();
     }
 
     public void ClickStartWave()
@@ -197,5 +250,20 @@ public class UIGameMenuManager : MonoBehaviour
     {
         if (_pnlBottom != null) _pnlBottom.SetActive(true);
         if (_pnlLeft != null) _pnlLeft.SetActive(true);
+    }
+
+    private void ChangeGameSpeed(string value)
+    {
+        if (MGameManager.Instance == null)
+        {
+            return;
+        }
+
+        if (!float.TryParse(value, out float speed))
+        {
+            return;
+        }
+
+        MGameManager.Instance.SetGameSpeed(speed);
     }
 }

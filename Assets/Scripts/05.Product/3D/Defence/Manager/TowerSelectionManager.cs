@@ -11,6 +11,7 @@ public sealed class TowerSelectionManager : MonoBehaviour
     private SphereTowerBehaviour _selectedTower;
     private LineRenderer _selectionRing;
 
+    private SphereTowerBehaviour _hoveredTower;
     public SphereTowerBehaviour SelectedTower { get { return _selectedTower; } }
 
     public void Init(Camera targetCamera)
@@ -26,6 +27,8 @@ public sealed class TowerSelectionManager : MonoBehaviour
 
     private void Update()
     {
+        UpdateHover();
+
         if (_selectedTower == null)
         {
             ClearSelection();
@@ -53,19 +56,86 @@ public sealed class TowerSelectionManager : MonoBehaviour
         }
     }
 
+    private void UpdateHover()
+    {
+        Camera camera = GetCamera();
+
+        if (camera == null)
+        {
+            SetHoveredTower(null);
+            return;
+        }
+
+        if (IsPointerOverBlockingUI())
+        {
+            SetHoveredTower(null);
+            return;
+        }
+
+        RaycastHit hit;
+
+        SphereTowerBehaviour tower = null;
+
+        if (Physics.Raycast(
+            camera.ScreenPointToRay(Input.mousePosition),
+            out hit,
+            1000f,
+            ~0,
+            QueryTriggerInteraction.Ignore))
+        {
+            tower = hit.collider.GetComponentInParent<SphereTowerBehaviour>();
+        }
+
+        SetHoveredTower(tower);
+    }
+
+    private void SetHoveredTower(
+    SphereTowerBehaviour tower)
+    {
+        if (_hoveredTower == tower)
+        {
+            return;
+        }
+
+        if (_hoveredTower != null &&
+            _hoveredTower != _selectedTower)
+        {
+            _hoveredTower.SetAttackRangeVisible(false);
+        }
+
+        _hoveredTower = tower;
+
+        if (_hoveredTower != null)
+        {
+            _hoveredTower.SetAttackRangeVisible(true);
+        }
+    }
+
     public void Select(SphereTowerBehaviour tower)
     {
         Select(tower, Input.mousePosition);
     }
 
-    private void Select(SphereTowerBehaviour tower, Vector2 screenPosition)
+    private void Select(
+    SphereTowerBehaviour tower,
+    Vector2 screenPosition)
     {
+        if (_selectedTower != null &&
+            _selectedTower != tower &&
+            _selectedTower != _hoveredTower)
+        {
+            _selectedTower.SetAttackRangeVisible(false);
+        }
+
         _selectedTower = tower;
+
         if (tower == null)
         {
             ClearSelection();
             return;
         }
+
+        tower.SetAttackRangeVisible(true);
 
         EnsureTowerCollider(tower);
         CreateOrUpdateSelectionRing();
@@ -74,12 +144,23 @@ public sealed class TowerSelectionManager : MonoBehaviour
 
     public void ClearSelection()
     {
+        SphereTowerBehaviour oldTower =
+            _selectedTower;
+
         _selectedTower = null;
+
+        if (oldTower != null &&
+            oldTower != _hoveredTower)
+        {
+            oldTower.SetAttackRangeVisible(false);
+        }
+
         if (_selectionRing != null)
         {
             Destroy(_selectionRing.gameObject);
             _selectionRing = null;
         }
+
         if (_panel != null)
         {
             _panel.Hide();

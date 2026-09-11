@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 /// <summary>
 /// 타워의 무기 속성(데미지, 발사 속도 등)과 발사 로직을 정의
@@ -39,5 +40,10 @@ public class TowerWeapon : ATowerWeaponBase
     public void SetAttackInterval(float attackInterval)
     {
         base.SetAttackInterval(attackInterval);
+    }
+
+    public void SetProjectileSpeed(float projectileSpeed)
+    {
+        ProjectileSpeed = Mathf.Max(0.01f, projectileSpeed);
     }
 }

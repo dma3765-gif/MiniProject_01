@@ -21,20 +21,21 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
 
     #region 인스펙터
     [Header("Tower")]
-    [SerializeField, Min(0f)] private float _attackRange = 5f;
+    [SerializeField, Min(0f)] private float _attackRange = 40f;
     [SerializeField, Min(0)] private int _sellPrice = 50;
     [SerializeField, Range(0, ATowerBase.MaxLevel)] private int _level;
     [SerializeField, HideInInspector] private Material[] _levelMaterials;
 
     [Header("Progression")]
-    [SerializeField, Min(0f)] private float _baseDamageMin = 8f;
-    [SerializeField, Min(0f)] private float _baseDamageMax = 14f;
-    [SerializeField, Min(0f)] private float _damageGrowthMin = 2f;
-    [SerializeField, Min(0f)] private float _damageGrowthMax = 5f;
+    [SerializeField, Min(0f)] private float _baseDamageMin = 45f;
+    [SerializeField, Min(0f)] private float _baseDamageMax = 80f;
+    [SerializeField, Min(0f)] private float _damageGrowthMin = 7f;
+    [SerializeField, Min(0f)] private float _damageGrowthMax = 15f;
     [SerializeField, Min(0f)] private float _sellInvestmentRate = 0.65f;
     [SerializeField, Min(0f)] private float _combatValueRate = 0.25f;
-    [Tooltip("하급부터 최상급 순서의 공격 간격 배율입니다. 값이 작을수록 공격 속도가 빠릅니다.")]
-    [SerializeField] private float[] _tierAttackIntervalMultipliers = { 1.15f, 1f, 0.85f, 0.7f };
+    [SerializeField, Min(0.01f)] private float _attackSpeedDamageReferenceInterval = 2.25f;
+    [SerializeField] private float[] _tierDamageMultipliers = { 1f, 1.12f, 1.25f, 1.45f };
+    [SerializeField] private float[] _tierAttackRangeBonus = { 0f, 5f, 10f, 15f };
     [SerializeField] private StructLevelUpgrade[] _upgradeLevels;
 
     [Header("Orbit")]
@@ -45,32 +46,137 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
 
     [Header("Weapons (1 - 10)")]
     [SerializeField] private GameObject[] _weaponPrefabs;
-    [SerializeField, Min(0f)] private float _damage = 10f;
-    [SerializeField, Min(0.01f)] private float _attackInterval = 1f;
-    [SerializeField, Min(0.01f)] private float _projectileSpeed = 10f;
+    [SerializeField, Min(0f)] private float _damage = 1f;
+    [SerializeField, Min(0.01f)] private float _attackInterval = 0.5f;
+    [SerializeField, Min(0.01f)] private float _projectileSpeed = 80f;
+    [SerializeField, Min(0.01f)] private float _projectileSpeedMin = 23f;
+    [SerializeField, Min(0.01f)] private float _projectileSpeedReferenceInterval = 2.5f;
     [SerializeField, Min(1f)] private float _arcHeight = 1f;
-    [SerializeField, Min(0f)] private float _boostTime = 0.1f;
-    [SerializeField, Min(0f)] private float _boostVerticalSpeed = 150f;
+    [SerializeField, Min(0f)] private float _boostTime = 0.5f;
+    [SerializeField, Min(0f)] private float _boostVerticalSpeed = 20f;
     [SerializeField] private Color _HitEffectBaseColor = new Color32(165, 76, 32, 255);
     [SerializeField] private Color _ProjectileEffectBaseColor = new Color32(255, 124, 61, 255);
     [Tooltip("하급부터 최상급 순서의 이펙트 밝기 배율입니다. 레벨 27에서 가장 강하게 적용됩니다.")]
     [SerializeField] private float[] _tierEffectBrightnessMultipliers = { 0.75f, 1f, 1.3f, 1.65f };
-    [SerializeField] private ProjectileBehaviour _projectilePrefab; 
-    #endregion
+    [SerializeField] private ProjectileBehaviour _projectilePrefab;
+
+    #endregion    
 
     public SphereTower Model { get; private set; }
-    public int CurrentLevel { get { return Model != null ? Model.Level : _level; } }
-    public int CurrentWeaponCount { get { return _weaponBindings.Count; } }
-    public int MaximumWeaponCount { get { return GetLevelData(CurrentLevel).WeaponCount; } }
-    public bool CanAddWeapon { get { return CurrentWeaponCount < MaximumWeaponCount && CurrentWeaponCount < MaxWeaponCount; } }
-    public float DamagePerWeapon { get { return _rolledBaseDamage + _rolledDamageGrowth * GetBalanceLevel(CurrentLevel); } }
-    public float AttackInterval { get { return GetLevelData(CurrentLevel).AttackIntervalMultiplier * _attackInterval * TierAttackIntervalMultiplier; } }
-    public float CurrentAttackRange { get { return _attackRange + GetLevelData(CurrentLevel).AttackRangeBonus; } }
-    public int NextUpgradeCost { get { return CurrentLevel >= MaximumLevel ? 0 : Mathf.RoundToInt(GetLevelData(CurrentLevel + 1).UpgradeCost * TierCostMultiplier); } }
+    public int CurrentLevel
+    {
+        get
+        {
+            return Model != null ? Model.Level : _level;
+        }
+    }
+
+    public int CurrentWeaponCount
+    {
+        get
+        {
+            return _weaponBindings.Count;
+        }
+    }
+
+    public int MaximumWeaponCount
+    {
+        get
+        {
+            return GetLevelData(CurrentLevel).WeaponCount;
+        }
+    }
+
+    public bool CanAddWeapon
+    {
+        get
+        {
+            return CurrentWeaponCount < MaximumWeaponCount && CurrentWeaponCount < MaxWeaponCount;
+        }
+    }
+
+    public float DamagePerWeapon
+    {
+        get
+        {
+            return _rolledBaseDamage + _rolledDamageGrowth * GetBalanceLevel(CurrentLevel);
+        }
+    }
+
+    public float AttackInterval
+    {
+        get
+        {
+            float baseInterval =
+                _rolledBaseAttackInterval > 0f
+                    ? _rolledBaseAttackInterval
+                    : _attackInterval;
+
+            return baseInterval *
+                GetLevelData(CurrentLevel).AttackIntervalMultiplier;
+        }
+    }
+
+    public float CurrentAttackRange
+    {
+        get
+        {
+            float baseRange =
+                _attackRange +
+                GetLevelData(CurrentLevel).AttackRangeBonus;
+
+            return baseRange +
+                GetTierAttackRangeBonus();
+        }
+    }
+
+    public int NextUpgradeCost
+    {
+        get
+        {
+            return CurrentLevel >= MaximumLevel ? 0 : Mathf.RoundToInt(GetLevelData(CurrentLevel + 1).UpgradeCost * TierCostMultiplier);
+        }
+    }
+
     public int AddWeaponCost { get { return !CanAddWeapon ? 0 : Mathf.RoundToInt((20 + CurrentLevel * 12) * TierCostMultiplier); } }
+    public float AddWeaponSuccessRate { get { return Mathf.Clamp(100f - CurrentWeaponCount * 10f - CurrentLevel * 0.2f, 0f, 100f); } }
     public int NextWeaponCount { get { return CurrentLevel >= MaximumLevel ? CurrentWeaponCount : GetLevelData(CurrentLevel + 1).WeaponCount; } }
-    public float NextAttackRange { get { return CurrentLevel >= MaximumLevel ? CurrentAttackRange : _attackRange + GetLevelData(CurrentLevel + 1).AttackRangeBonus; } }
-    public float NextAttackInterval { get { return CurrentLevel >= MaximumLevel ? AttackInterval : _attackInterval * GetLevelData(CurrentLevel + 1).AttackIntervalMultiplier * TierAttackIntervalMultiplier; } }
+    public float NextAttackRange
+    {
+        get
+        {
+            if (CurrentLevel >= MaximumLevel)
+            {
+                return CurrentAttackRange;
+            }
+
+            float baseRange =
+                _attackRange +
+                GetLevelData(CurrentLevel + 1).AttackRangeBonus;
+
+            return baseRange +
+                GetTierAttackRangeBonus();
+        }
+    }
+    public float NextAttackInterval
+    {
+        get
+        {
+            if (CurrentLevel >= MaximumLevel)
+            {
+                return AttackInterval;
+            }
+
+            float baseInterval =
+                _rolledBaseAttackInterval > 0f
+                    ? _rolledBaseAttackInterval
+                    : _attackInterval;
+
+            return baseInterval *
+                GetLevelData(CurrentLevel + 1).AttackIntervalMultiplier;
+        }
+    }
+
     public float DamageGrowth { get { return _rolledDamageGrowth; } }
     public int MaximumLevel { get { return ATowerBase.MaxLevel; } }
     public string TierName { get { return GetTierName(); } }
@@ -87,10 +193,16 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
     private Material _levelMaterial;
     private float _rolledBaseDamage;
     private float _rolledDamageGrowth;
-    private float _rolledTierAttackIntervalMultiplier;
+    private float _rolledBaseAttackInterval;
+    private int _rolledTierIndex = -1;
     private int _totalInvestment;
     private bool _premiumConstruction;
-    private int _constructionCost; 
+    private int _constructionCost;
+
+    private GameObject _attackRangeObject;
+    private MeshRenderer _attackRangeRenderer;
+    private Material _attackRangeMaterial;
+    private Light _tierLight;
     #endregion
 
     private float TierCostMultiplier
@@ -103,31 +215,6 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
                 case 2: return 1.7f;
                 case 3: return 2.2f;
                 default: return 1f;
-            }
-        }
-    }
-
-    private float TierAttackIntervalMultiplier
-    {
-        get
-        {
-            if (_rolledTierAttackIntervalMultiplier > 0f)
-            {
-                return _rolledTierAttackIntervalMultiplier;
-            }
-
-            int tierIndex = GetTierIndex();
-            if (_tierAttackIntervalMultipliers != null && tierIndex >= 0 && tierIndex < _tierAttackIntervalMultipliers.Length)
-            {
-                return Mathf.Max(0.05f, _tierAttackIntervalMultipliers[tierIndex]);
-            }
-
-            switch (tierIndex)
-            {
-                case 1: return 1f;
-                case 2: return 0.85f;
-                case 3: return 0.7f;
-                default: return 1.15f;
             }
         }
     }
@@ -183,7 +270,8 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         _totalInvestment = 0;
         _rolledBaseDamage = 0f;
         _rolledDamageGrowth = 0f;
-        _rolledTierAttackIntervalMultiplier = 0f;
+        _rolledBaseAttackInterval = 0f;
+        _rolledTierIndex = -1;
         ApplyCurrentLevel();
         MGameManager.Instance.DefenceManager.AddTower(Model);
     }
@@ -196,6 +284,165 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         }
     }
 
+    private float GetProjectileSpeed()
+    {
+        float attackInterval = Mathf.Max(0.01f, AttackInterval);
+
+        float speedRate =
+            1f -
+            Mathf.Clamp01(
+                attackInterval /
+                _projectileSpeedReferenceInterval
+            );
+
+        speedRate =
+            Mathf.SmoothStep(
+                0f,
+                1f,
+                speedRate
+            );
+
+        return Mathf.Lerp(
+            _projectileSpeedMin,
+            _projectileSpeed,
+            speedRate
+        );
+    }
+
+    public void SetAttackRangeVisible(bool visible)
+    {
+        if (CurrentLevel <= 0)
+        {
+            visible = false;
+        }
+
+        EnsureAttackRangeVisual();
+
+        if (_attackRangeObject != null)
+        {
+            _attackRangeObject.SetActive(visible);
+        }
+    }
+
+    private void EnsureAttackRangeVisual()
+    {
+        if (_attackRangeObject != null)
+        {
+            UpdateAttackRangeVisual();
+            return;
+        }
+
+        _attackRangeObject = new GameObject("AttackRangeVisual");
+        _attackRangeObject.layer = LayerMask.NameToLayer("Ignore Raycast");
+        _attackRangeObject.transform.SetParent(transform, false);
+
+        MeshFilter meshFilter = _attackRangeObject.AddComponent<MeshFilter>();
+        _attackRangeRenderer = _attackRangeObject.AddComponent<MeshRenderer>();
+
+        meshFilter.sharedMesh = CreateRangeMesh(64);
+
+        Shader shader = Shader.Find("Sprites/Default");
+
+        _attackRangeMaterial = new Material(shader);
+        _attackRangeMaterial.color = new Color(
+            0.55f,
+            0.55f,
+            0.55f,
+            0.20f
+        );
+
+        _attackRangeRenderer.material = _attackRangeMaterial;
+
+        UpdateAttackRangeVisual();
+
+        _attackRangeObject.SetActive(false);
+    }
+
+    private float GetTierAttackRangeBonus()
+    {
+        int tierIndex = GetTierIndex();
+
+        if (_tierAttackRangeBonus == null ||
+            tierIndex < 0 ||
+            tierIndex >= _tierAttackRangeBonus.Length)
+        {
+            return 0f;
+        }
+
+        return _tierAttackRangeBonus[tierIndex];
+    }
+    private Mesh CreateRangeMesh(int segmentCount)
+    {
+        Mesh mesh = new Mesh();
+
+        Vector3[] vertices = new Vector3[segmentCount + 1];
+        int[] triangles = new int[segmentCount * 3];
+
+        vertices[0] = Vector3.zero;
+
+        for (int i = 0; i < segmentCount; i++)
+        {
+            float angle =
+                Mathf.PI * 2f *
+                i /
+                segmentCount;
+
+            vertices[i + 1] = new Vector3(
+                Mathf.Cos(angle),
+                0f,
+                Mathf.Sin(angle)
+            );
+        }
+
+        for (int i = 0; i < segmentCount; i++)
+        {
+            int next = (i + 1) % segmentCount;
+
+            triangles[i * 3] = 0;
+            triangles[i * 3 + 1] = next + 1;
+            triangles[i * 3 + 2] = i + 1;
+        }
+
+        mesh.vertices = vertices;
+        mesh.triangles = triangles;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+
+        return mesh;
+    }
+
+    private void UpdateAttackRangeVisual()
+    {
+        if (_attackRangeObject == null)
+        {
+            return;
+        }
+
+        float range = CurrentAttackRange;
+
+        _attackRangeObject.transform.localPosition =
+            new Vector3(0f, 0.08f, 0f);
+
+        Vector3 parentScale = transform.lossyScale;
+
+        float scaleX =
+            Mathf.Abs(parentScale.x) > 0.0001f
+                ? range / Mathf.Abs(parentScale.x)
+                : range;
+
+        float scaleZ =
+            Mathf.Abs(parentScale.z) > 0.0001f
+                ? range / Mathf.Abs(parentScale.z)
+                : range;
+
+        _attackRangeObject.transform.localScale =
+            new Vector3(
+                scaleX,
+                1f,
+                scaleZ
+            );
+    }
+
     public void Sell()
     {
         if (Model == null)
@@ -204,7 +451,16 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         }
 
         Model.ApplyUpgrade(CurrentLevel, CurrentAttackRange, CalculatedSellPrice);
+
         Model.Sell();
+
+        Collider[] colliderArray = GetComponentsInChildren<Collider>(true);
+
+        for (int i = 0; i < colliderArray.Length; i++)
+        {
+            colliderArray[i].enabled = false;
+        }
+
         Destroy(gameObject);
     }
 
@@ -230,6 +486,14 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
 
     public bool TryAddWeapon()
     {
+        bool success;
+        return TryAddWeapon(out success) && success;
+    }
+
+    public bool TryAddWeapon(out bool success)
+    {
+        success = false;
+
         if (Model == null || !CanAddWeapon || MGameManager.Instance == null)
         {
             return false;
@@ -241,9 +505,14 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
             return false;
         }
 
+        success = UnityEngine.Random.value * 100f < AddWeaponSuccessRate;
+        if (!success)
+        {
+            return true;
+        }
+
         _totalInvestment += cost;
         CreateWeapons(CurrentWeaponCount + 1);
-        if (AudioManager.Instance != null) AudioManager.Instance.PlayTowerUpgrade();
         return true;
     }
 
@@ -314,15 +583,97 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
     private void ApplyCurrentLevel()
     {
         StructLevelUpgrade data = GetLevelData(_level);
-        Model.ApplyUpgrade(_level, _attackRange + data.AttackRangeBonus, CalculatedSellPrice);
+        Model.ApplyUpgrade(_level, CurrentAttackRange, CalculatedSellPrice);
         ApplyLevelMaterial();
 
         CreateWeapons(_level > 0 && _weaponBindings.Count == 0 ? Mathf.Min(1, data.WeaponCount) : _weaponBindings.Count);
         for (int i = 0; i < _weaponBindings.Count; i++)
         {
             _weaponBindings[i].Model.SetDamage(DamagePerWeapon);
+
             _weaponBindings[i].Model.SetAttackInterval(AttackInterval);
+
+            _weaponBindings[i].Model.SetProjectileSpeed(GetProjectileSpeed());
+
             ApplyMaterial(_weaponBindings[i].View, _levelMaterial);
+        }
+
+        UpdateAttackRangeVisual();
+        UpdateTierLight();
+    }
+
+    private void EnsureTierLight()
+    {
+        if (_tierLight != null)
+        {
+            return;
+        }
+
+        GameObject lightObject =
+            new GameObject("TierLight");
+
+        lightObject.transform.SetParent(transform, false);
+        lightObject.transform.localPosition =
+            new Vector3(0f, 1.2f, 0f);
+
+        _tierLight =
+            lightObject.AddComponent<Light>();
+
+        _tierLight.type = LightType.Point;
+        _tierLight.shadows = LightShadows.None;
+        _tierLight.renderMode = LightRenderMode.ForcePixel;
+    }
+
+    private void UpdateTierLight()
+    {
+        EnsureTierLight();
+
+        if (_tierLight == null)
+        {
+            return;
+        }
+
+        if (CurrentLevel <= 0)
+        {
+            _tierLight.enabled = false;
+            return;
+        }
+
+        _tierLight.enabled = true;
+
+        switch (GetTierIndex())
+        {
+            case 1:
+                _tierLight.color =
+                    new Color(1f, 1f, 1f);
+
+                _tierLight.intensity = 8f;
+                _tierLight.range = 4.5f;
+                break;
+
+            case 2:
+                _tierLight.color =
+                    new Color(0.2f, 1f, 0.25f);
+
+                _tierLight.intensity = 14f;
+                _tierLight.range = 5f;
+                break;
+
+            case 3:
+                _tierLight.color =
+                    new Color(1f, 0.72f, 0.15f);
+
+                _tierLight.intensity = 24f;
+                _tierLight.range = 6f;
+                break;
+
+            default:
+                _tierLight.color =
+                    new Color(0.45f, 0.45f, 0.45f);
+
+                _tierLight.intensity = 4f;
+                _tierLight.range = 4f;
+                break;
         }
     }
 
@@ -355,7 +706,14 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
             weaponObject.name = prefab.name + "_" + (weaponIndex + 1).ToString("00");
             ApplyMaterial(weaponObject.transform, _levelMaterial);
 
-            TowerWeapon weaponModel = new TowerWeapon(DamagePerWeapon, AttackInterval, _projectileSpeed, 360, _arcHeight, _boostTime, _boostVerticalSpeed);
+            TowerWeapon weaponModel = new TowerWeapon(
+                DamagePerWeapon,
+                AttackInterval,
+                GetProjectileSpeed(),
+                360,
+                _arcHeight,
+                _boostTime,
+                _boostVerticalSpeed);
 
             weaponModel.SetInitialFireDelay(weaponIndex == 0 ? 0f : UnityEngine.Random.Range(0.5f, 2f));
             Transform weaponTransform = weaponObject.transform;
@@ -463,6 +821,11 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
 
     private int GetTierIndex()
     {
+        if (_rolledTierIndex >= 0)
+        {
+            return Mathf.Clamp(_rolledTierIndex, 0, 3);
+        }
+
         float baseRate = Mathf.InverseLerp(Mathf.Min(_baseDamageMin, _baseDamageMax), Mathf.Max(_baseDamageMin, _baseDamageMax), _rolledBaseDamage);
         float growthRate = Mathf.InverseLerp(Mathf.Min(_damageGrowthMin, _damageGrowthMax), Mathf.Max(_damageGrowthMin, _damageGrowthMax), _rolledDamageGrowth);
         float quality = (baseRate + growthRate) * 0.5f;
@@ -472,28 +835,68 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
     private void RollPermanentStats()
     {
         int tier = RollTier();
+        _rolledTierIndex = tier;
+
         float lower = tier * 0.25f;
         float upper = tier == 3 ? 1f : lower + 0.25f;
+
         float baseRate = UnityEngine.Random.Range(lower, upper);
         float growthRate = UnityEngine.Random.Range(lower, upper);
-        _rolledBaseDamage = Mathf.Lerp(Mathf.Min(_baseDamageMin, _baseDamageMax), Mathf.Max(_baseDamageMin, _baseDamageMax), baseRate);
-        _rolledDamageGrowth = Mathf.Lerp(Mathf.Min(_damageGrowthMin, _damageGrowthMax), Mathf.Max(_damageGrowthMin, _damageGrowthMax), growthRate);
-        _rolledTierAttackIntervalMultiplier = Mathf.Max(0.05f, GetTierAttackIntervalBaseline(tier) + UnityEngine.Random.Range(-0.13f, 0.13f));
+
+        _rolledBaseDamage = Mathf.Lerp(
+            Mathf.Min(_baseDamageMin, _baseDamageMax),
+            Mathf.Max(_baseDamageMin, _baseDamageMax),
+            baseRate
+        );
+
+        _rolledDamageGrowth = Mathf.Lerp(
+            Mathf.Min(_damageGrowthMin, _damageGrowthMax),
+            Mathf.Max(_damageGrowthMin, _damageGrowthMax),
+            growthRate
+        );
+
+        _rolledBaseAttackInterval = RollAttackIntervalByTier(tier);
+
+        float referenceInterval = Mathf.Max(0.01f, _attackSpeedDamageReferenceInterval);
+        float speedCompensation = _rolledBaseAttackInterval / referenceInterval;
+        float tierDamageMultiplier = GetTierDamageMultiplier(tier);
+        float finalDamageMultiplier = speedCompensation * tierDamageMultiplier;
+
+        _rolledBaseDamage *= finalDamageMultiplier;
+        _rolledDamageGrowth *= finalDamageMultiplier;
     }
 
-    private float GetTierAttackIntervalBaseline(int tierIndex)
+    private float GetTierDamageMultiplier(int tierIndex)
     {
-        if (_tierAttackIntervalMultipliers != null && tierIndex >= 0 && tierIndex < _tierAttackIntervalMultipliers.Length)
+        if (_tierDamageMultipliers != null && tierIndex >= 0 && tierIndex < _tierDamageMultipliers.Length)
         {
-            return Mathf.Max(0.05f, _tierAttackIntervalMultipliers[tierIndex]);
+            return Mathf.Max(0f, _tierDamageMultipliers[tierIndex]);
         }
 
         switch (tierIndex)
         {
-            case 1: return 1f;
-            case 2: return 0.85f;
-            case 3: return 0.7f;
-            default: return 1.15f;
+            case 1: return 1.15f;
+            case 2: return 1.35f;
+            case 3: return 1.65f;
+            default: return 1f;
+        }
+    }
+
+    private float RollAttackIntervalByTier(int tierIndex)
+    {
+        switch (tierIndex)
+        {
+            case 1:
+                return UnityEngine.Random.Range(1f, 2f);
+
+            case 2:
+                return UnityEngine.Random.Range(0.5f, 1f);
+
+            case 3:
+                return UnityEngine.Random.Range(0.2f, 0.5f);
+
+            default:
+                return UnityEngine.Random.Range(2f, 2.5f);
         }
     }
 
@@ -558,14 +961,14 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
     {
         if (AudioManager.Instance != null)
         {
-            AudioManager.Instance.PlayTowerAttack(_level);
+            AudioManager.Instance.PlayTowerAttack(_level + 1, _level);
             AudioManager.Instance.PlayTowerHit();
         }
 
         if (_projectilePrefab == null)
         {
             return;
-        }        
+        }
 
         ProjectileBehaviour projectileBehaviour = Instantiate(
             _projectilePrefab,

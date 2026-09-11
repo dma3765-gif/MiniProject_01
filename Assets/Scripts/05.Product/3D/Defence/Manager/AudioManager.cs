@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -7,7 +8,18 @@ using UnityEngine.Audio;
 /// </summary>
 public sealed class AudioManager : MonoBehaviour
 {
+    private struct TowerAttackSoundRequest
+    {
+        public int Level;
+        public int SoundIndex;
+    }
+
     public static AudioManager Instance { get; private set; }
+
+    [SerializeField, Min(1)] private int _maxTowerConcurrentSound = 3;
+
+    private readonly List<TowerAttackSoundRequest> _towerAttackRequestList =
+        new List<TowerAttackSoundRequest>();
 
     [Header("Output")]
     [SerializeField] private AudioMixerGroup _uiMixerGroup;
@@ -60,9 +72,20 @@ public sealed class AudioManager : MonoBehaviour
     [Tooltip("기본 파일: UI/TD Victory.wav")]
     [SerializeField] private AudioClip _victoryClip;
 
+    [Tooltip("기본 파일: UI/Enchant/TryEnchant.wav")]
+    [SerializeField] private AudioClip _enchantTryClip;
+
+    [Tooltip("기본 파일: UI/Enchant/success.wav")]
+    [SerializeField] private AudioClip _enchantSuccessClip;
+
+    [Tooltip("기본 파일: UI/Enchant/fail 01 ~ 02.wav")]
+    [SerializeField] private AudioClip[] _enchantFailClips;
+
     private AudioSource _uiSource;
     private AudioSource _sfxSource;
     private AudioSource _musicSource;
+
+    private int _towerConcurrentSoundCount;
 
     private void Awake()
     {
@@ -79,14 +102,35 @@ public sealed class AudioManager : MonoBehaviour
         _musicSource.loop = true;
     }
 
+    private void LateUpdate()
+    {
+        FlushTowerAttackSounds();
+    }
+
     private void OnDestroy()
     {
         if (Instance == this) Instance = null;
     }
 
     public void PlayMenuSelection() { PlayRandom(_uiSource, _menuSelectionClips); }
-    public void PlayTowerAttack(int index = 0) { PlayIndex(_sfxSource, _towerAttackClips, index); }
-    public void PlayTowerHit() { PlayRandom(_sfxSource, _towerHitClips); }
+    public void PlayTowerAttack(int level, int soundIndex)
+    {
+        _towerAttackRequestList.Add(new TowerAttackSoundRequest
+        {
+            Level = level,
+            SoundIndex = soundIndex
+        });
+    }
+    public void PlayTowerHit()
+    {
+        if (_towerHitClips == null || _towerHitClips.Length == 0)
+        {
+            return;
+        }
+
+        AudioClip clip = _towerHitClips[Random.Range(0, _towerHitClips.Length)];
+        PlayTowerLimited(clip);
+    }
     public void PlayTowerUpgrade() { Play(_uiSource, _towerUpgradeClip); }
     public void PlayTowerConstruction() { Play(_sfxSource, _towerConstructionClip); }
     public void PlayTowerSell() { Play(_uiSource, _towerSellClip); }
@@ -97,6 +141,99 @@ public sealed class AudioManager : MonoBehaviour
     public void PlayVictory() { Play(_uiSource, _victoryClip); }
     public void PlayMenuMusic() { PlayMusic(_menuMusicClip); }
     public void PlayGameMusic() { PlayMusic(_gameMusicClip); }
+
+    public void PlayEnchantTry() { Play(_sfxSource, _enchantTryClip); }
+    public void PlayEnchantSuccess() { Play(_sfxSource, _enchantSuccessClip); }
+    public void PlayEnchantFail() { PlayRandom(_sfxSource, _enchantFailClips); }
+
+
+    private void FlushTowerAttackSounds()
+    {
+        if (_towerAttackRequestList.Count == 0)
+        {
+            return;
+        }
+
+        _towerAttackRequestList.Sort((a, b) =>
+        {
+            int levelCompare = b.Level.CompareTo(a.Level);
+
+            if (levelCompare != 0)
+            {
+                return levelCompare;
+            }
+
+            return a.SoundIndex.CompareTo(b.SoundIndex);
+        });
+
+        List<TowerAttackSoundRequest> selectedList = new List<TowerAttackSoundRequest>();
+
+        HashSet<long> selectedTypeSet = new HashSet<long>();
+
+        for (int i = 0; i < _towerAttackRequestList.Count; i++)
+        {
+            TowerAttackSoundRequest request = _towerAttackRequestList[i];
+
+            long key =
+                ((long)request.Level << 32) |
+                (uint)request.SoundIndex;
+
+            if (selectedTypeSet.Contains(key))
+            {
+                continue;
+            }
+
+            selectedList.Add(request);
+            selectedTypeSet.Add(key);
+
+            if (selectedList.Count >= _maxTowerConcurrentSound)
+            {
+                break;
+            }
+        }
+
+        if (selectedList.Count < _maxTowerConcurrentSound)
+        {
+            for (int i = 0; i < _towerAttackRequestList.Count; i++)
+            {
+                TowerAttackSoundRequest request = _towerAttackRequestList[i];
+
+                if (selectedList.Count >= _maxTowerConcurrentSound)
+                {
+                    break;
+                }
+
+                selectedList.Add(request);
+            }
+        }
+
+        for (int i = 0; i < selectedList.Count; i++)
+        {
+            PlayTowerAttackSound(selectedList[i]);
+        }
+
+        _towerAttackRequestList.Clear();
+    }
+
+    private void PlayTowerAttackSound(
+    TowerAttackSoundRequest request)
+    {
+        if (_towerAttackClips == null || _towerAttackClips.Length == 0)
+        {
+            return;
+        }
+
+        int index = Mathf.Clamp(request.SoundIndex, 0, _towerAttackClips.Length - 1);
+
+        AudioClip clip = _towerAttackClips[index];
+
+        if (clip == null)
+        {
+            return;
+        }
+
+        _sfxSource.PlayOneShot(clip, 0.5f);
+    }
 
     public void SetGameMusicClip(AudioClip clip)
     {
@@ -116,6 +253,29 @@ public sealed class AudioManager : MonoBehaviour
         _musicSource.Stop();
         _musicSource.clip = clip;
         _musicSource.Play();
+    }
+
+    private void PlayTowerLimited(AudioClip clip)
+    {
+        if (clip == null)
+        {
+            return;
+        }
+
+        if (_towerConcurrentSoundCount >= _maxTowerConcurrentSound)
+        {
+            return;
+        }
+
+        _towerConcurrentSoundCount++;
+        _sfxSource.PlayOneShot(clip);
+        StartCoroutine(ReleaseTowerSoundAfter(clip.length));
+    }
+
+    private System.Collections.IEnumerator ReleaseTowerSoundAfter(float duration)
+    {
+        yield return new WaitForSecondsRealtime(duration);
+        _towerConcurrentSoundCount = Mathf.Max(0, _towerConcurrentSoundCount - 1);
     }
 
     private AudioSource CreateSource(string sourceName, AudioMixerGroup group, float volume)
@@ -165,6 +325,13 @@ public sealed class AudioManager : MonoBehaviour
         _monsterReachedGoalClip = LoadClip("Assets/Resource/Audio/SFX/Base Attack/zone_enter.wav");
         _defeatClip = LoadClip("Assets/Resource/Audio/UI/TD Defeat .wav");
         _victoryClip = LoadClip("Assets/Resource/Audio/UI/TD Victory.wav");
+        _enchantFailClips = new[]
+        {
+            LoadClip("Assets/Resource/Audio/UI/Enchant/Fail_01.wav"),
+            LoadClip("Assets/Resource/Audio/UI/Enchant/Fail_02.wav")
+        };
+        _enchantSuccessClip = LoadClip("Assets/Resource/Audio/UI/Enchant/Success.wav");
+        _enchantTryClip = LoadClip("Assets/Resource/Audio/UI/Enchant/TryEnchant.wav");
         _menuSelectionClips = new[]
         {
             LoadClip("Assets/Resource/Audio/UI/ui_sound_forward.mp3"),

@@ -62,7 +62,9 @@ public abstract class ATowerWeaponBase : ITickable
 
         Fire(target, _positionProvider());
 
-        CooldownRemaining = AttackInterval;
+        float intervalVariation = 0.9f + (float)_random.NextDouble() * 0.2f;
+
+        CooldownRemaining = AttackInterval * intervalVariation;
     }
 
     protected abstract void Fire(AMonsterBase target, WorldPosition origin);

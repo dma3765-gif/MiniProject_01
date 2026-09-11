@@ -4,6 +4,8 @@ using UnityEngine.EventSystems;
 
 public class TowerPlacementManager : MonoBehaviour
 {
+    [SerializeField] private LayerMask _buildAreaMask;
+    private LayerMask _towerMask;
     private GameObject _towerPrefab;
     private Camera _targetCamera;
     private Transform _towerArea;
@@ -20,6 +22,7 @@ public class TowerPlacementManager : MonoBehaviour
     private float _snapStepZ;
     private bool _canBuild;
 
+
     private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     private static readonly int ColorId = Shader.PropertyToID("_Color");
 
@@ -34,10 +37,21 @@ public class TowerPlacementManager : MonoBehaviour
         _heightOffset = heightOffset;
         _snapDivision = Mathf.Max(1, snapDivision);
         _towerArea = GameObject.Find("GameBoundPoint/TowerArea")?.transform;
+        _towerMask = LayerMask.GetMask("Tower");
 
         if (_towerArea == null)
         {
             CPrint.Error("GameBoundPoint/TowerArea 를 찾을 수 없습니다", this);
+        }
+
+        if (_buildAreaMask.value == 0)
+        {
+            _buildAreaMask = LayerMask.GetMask("TowerBuildArea");
+        }
+
+        if (_buildAreaMask.value == 0)
+        {
+            CPrint.Error("TowerBuildArea 레이어가 없거나 Build Area Mask가 지정되지 않았습니다", this);
         }
     }
 
@@ -91,7 +105,7 @@ public class TowerPlacementManager : MonoBehaviour
         _previewTower.name = _towerPrefab.name + "_Preview";
         DisablePreviewComponents();
         _previewRenderers = _previewTower.GetComponentsInChildren<Renderer>(true);
-        _previewFootprintRenderers = GetFootprintRenderers(_previewTower.transform);
+        _previewFootprintRenderers = GetBottomFootprintRenderers(_previewTower.transform);
         CalculateSnapStep();
         CreatePlacementLine();
         _canBuild = false;
@@ -123,8 +137,15 @@ public class TowerPlacementManager : MonoBehaviour
             return;
         }
 
+        if (_buildAreaMask.value == 0)
+        {
+            _canBuild = false;
+            SetPreviewColor(Color.red);
+            return;
+        }
+
         Ray ray = camera.ScreenPointToRay(Input.mousePosition);
-        RaycastHit[] hitArray = Physics.RaycastAll(ray, 1000f, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hitArray = Physics.RaycastAll(ray, 1000f, _buildAreaMask, QueryTriggerInteraction.Ignore);
         if (hitArray == null || hitArray.Length == 0)
         {
             _canBuild = false;
@@ -133,8 +154,6 @@ public class TowerPlacementManager : MonoBehaviour
         }
 
         RaycastHit nearestHit = hitArray[0];
-        RaycastHit buildAreaHit = default(RaycastHit);
-        bool hasBuildAreaHit = false;
         for (int i = 1; i < hitArray.Length; i++)
         {
             if (hitArray[i].distance < nearestHit.distance)
@@ -143,32 +162,16 @@ public class TowerPlacementManager : MonoBehaviour
             }
         }
 
-        for (int i = 0; i < hitArray.Length; i++)
-        {
-            if (hitArray[i].collider.GetComponentInParent<TowerBuildArea>() == null)
-            {
-                continue;
-            }
-
-            if (!hasBuildAreaHit || hitArray[i].distance < buildAreaHit.distance)
-            {
-                buildAreaHit = hitArray[i];
-                hasBuildAreaHit = true;
-            }
-        }
-
-        if (hasBuildAreaHit)
-        {
-            nearestHit = buildAreaHit;
-        }
-
         Vector3 position = nearestHit.point;
         position.x = SnapPosition(position.x, _snapStepX);
         position.z = SnapPosition(position.z, _snapStepZ);
 
         Vector3 snappedSurfacePosition;
-        hasBuildAreaHit = TryGetSnappedSurface(position, out snappedSurfacePosition);
-        position.y = snappedSurfacePosition.y;
+        bool hasBuildAreaHit = TryGetSnappedSurface(position, out snappedSurfacePosition);
+        if (hasBuildAreaHit)
+        {
+            position.y = snappedSurfacePosition.y;
+        }
         position.y += _heightOffset;
         _previewTower.transform.position = position;
 
@@ -196,34 +199,30 @@ public class TowerPlacementManager : MonoBehaviour
     private bool TryGetSnappedSurface(Vector3 position, out Vector3 surfacePosition)
     {
         surfacePosition = position;
+
+        if (_buildAreaMask.value == 0)
+        {
+            return false;
+        }
+
         Vector3 origin = new Vector3(position.x, position.y + 30f, position.z);
-        RaycastHit[] hitArray = Physics.RaycastAll(origin, Vector3.down, 60f, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hitArray = Physics.RaycastAll(origin, Vector3.down, 60f, _buildAreaMask, QueryTriggerInteraction.Ignore);
         if (hitArray == null || hitArray.Length == 0)
         {
             return false;
         }
 
         RaycastHit nearestHit = hitArray[0];
-        RaycastHit nearestBuildAreaHit = default(RaycastHit);
-        bool hasBuildAreaHit = false;
-
-        for (int i = 0; i < hitArray.Length; i++)
+        for (int i = 1; i < hitArray.Length; i++)
         {
             if (hitArray[i].distance < nearestHit.distance)
             {
                 nearestHit = hitArray[i];
             }
-
-            if (hitArray[i].collider.GetComponentInParent<TowerBuildArea>() != null && (!hasBuildAreaHit || hitArray[i].distance < nearestBuildAreaHit.distance))
-            {
-                nearestBuildAreaHit = hitArray[i];
-                hasBuildAreaHit = true;
-            }
         }
 
-        RaycastHit resultHit = hasBuildAreaHit ? nearestBuildAreaHit : nearestHit;
-        surfacePosition = resultHit.point;
-        return hasBuildAreaHit;
+        surfacePosition = nearestHit.point;
+        return true;
     }
 
     private void CalculateSnapStep()
@@ -266,6 +265,11 @@ public class TowerPlacementManager : MonoBehaviour
 
     private bool IsFootprintInsideBuildArea(Rect footprint, float towerY)
     {
+        if (_buildAreaMask.value == 0)
+        {
+            return false;
+        }
+
         const float checkStep = 0.2f;
         const float edgePadding = 0.06f;
         float minX = footprint.xMin - edgePadding;
@@ -282,13 +286,8 @@ public class TowerPlacementManager : MonoBehaviour
             {
                 float checkZ = Mathf.Lerp(minZ, maxZ, z / (float)countZ);
                 Vector3 origin = new Vector3(checkX, towerY + 20f, checkZ);
-                RaycastHit hit;
-                if (!Physics.Raycast(origin, Vector3.down, out hit, 50f, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    return false;
-                }
 
-                if (hit.collider.GetComponentInParent<TowerBuildArea>() == null)
+                if (!Physics.Raycast(origin, Vector3.down, 50f, _buildAreaMask, QueryTriggerInteraction.Ignore))
                 {
                     return false;
                 }
@@ -300,71 +299,89 @@ public class TowerPlacementManager : MonoBehaviour
 
     private bool IsOverlappingBuiltTower(Rect previewFootprint)
     {
-        if (_towerArea != null)
-        {
-            for (int i = 0; i < _towerArea.childCount; i++)
-            {
-                if (DoesTowerOverlap(_towerArea.GetChild(i), previewFootprint))
-                {
-                    return true;
-                }
-            }
-        }
+        Vector3 center = new Vector3(
+            previewFootprint.center.x,
+            _previewTower.transform.position.y + 0.5f,
+            previewFootprint.center.y
+        );
 
-        SphereTowerBehaviour[] sceneTowerArray = FindObjectsOfType<SphereTowerBehaviour>();
-        for (int i = 0; i < sceneTowerArray.Length; i++)
-        {
-            Transform tower = sceneTowerArray[i].transform;
-            if (_previewTower != null && tower == _previewTower.transform)
-            {
-                continue;
-            }
+        Vector3 halfExtents = new Vector3(
+            Mathf.Max(0.01f, previewFootprint.width * 0.5f - 0.05f),
+            1f,
+            Mathf.Max(0.01f, previewFootprint.height * 0.5f - 0.05f)
+        );
 
-            if (DoesTowerOverlap(tower, previewFootprint))
-            {
-                return true;
-            }
-        }
+        Collider[] colliderArray = Physics.OverlapBox(
+            center,
+            halfExtents,
+            Quaternion.identity,
+            _towerMask,
+            QueryTriggerInteraction.Ignore
+        );
 
-        return false;
+        return colliderArray != null && colliderArray.Length > 0;
     }
 
     private bool DoesTowerOverlap(Transform tower, Rect previewFootprint)
     {
-        const float towerGap = 0.08f;
-        Renderer[] towerRenderers = GetFootprintRenderers(tower);
+        const float overlapTolerance = 0.05f;
+
+        Renderer[] towerRenderers = GetBottomFootprintRenderers(tower);
+
         Rect towerFootprint;
+
         if (!TryGetFootprint(towerRenderers, tower.position, out towerFootprint))
         {
             return false;
         }
 
-        bool overlapX = previewFootprint.xMin < towerFootprint.xMax + towerGap && previewFootprint.xMax > towerFootprint.xMin - towerGap;
-        bool overlapZ = previewFootprint.yMin < towerFootprint.yMax + towerGap && previewFootprint.yMax > towerFootprint.yMin - towerGap;
+        bool overlapX =
+            previewFootprint.xMin < towerFootprint.xMax - overlapTolerance &&
+            previewFootprint.xMax > towerFootprint.xMin + overlapTolerance;
+
+        bool overlapZ =
+            previewFootprint.yMin < towerFootprint.yMax - overlapTolerance &&
+            previewFootprint.yMax > towerFootprint.yMin + overlapTolerance;
+
         return overlapX && overlapZ;
     }
 
-    private Renderer[] GetFootprintRenderers(Transform towerRoot)
+    private Renderer[] GetBottomFootprintRenderers(Transform towerRoot)
     {
         List<Renderer> rendererList = new List<Renderer>();
-        Transform towerBottom = towerRoot.Find("TowerBottom");
-        Transform towerBase = towerRoot.Find("MiddlePivot/TowerBase");
-        AddFootprintRenderers(towerBottom, rendererList);
-        AddFootprintRenderers(towerBase, rendererList);
 
-        if (rendererList.Count == 0)
+        Transform towerBottom = FindChildRecursive(towerRoot, "TowerBottom");
+
+        AddFootprintRenderers(towerBottom, rendererList);
+
+        return rendererList.ToArray();
+    }
+
+    private Transform FindChildRecursive(Transform parent, string childName)
+    {
+        if (parent == null)
         {
-            Renderer[] rendererArray = towerRoot.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < rendererArray.Length; i++)
+            return null;
+        }
+
+        for (int i = 0; i < parent.childCount; i++)
+        {
+            Transform child = parent.GetChild(i);
+
+            if (child.name == childName)
             {
-                if (!(rendererArray[i] is ParticleSystemRenderer) && !(rendererArray[i] is LineRenderer))
-                {
-                    rendererList.Add(rendererArray[i]);
-                }
+                return child;
+            }
+
+            Transform result = FindChildRecursive(child, childName);
+
+            if (result != null)
+            {
+                return result;
             }
         }
 
-        return rendererList.ToArray();
+        return null;
     }
 
     private void AddFootprintRenderers(Transform root, List<Renderer> rendererList)
@@ -615,6 +632,7 @@ public class TowerPlacementManager : MonoBehaviour
 
         return false;
     }
+
 
     private void OnDisable()
     {

@@ -32,7 +32,7 @@ public static class MonsterDataStore
 
         for (int level = 1; level <= MaxLevel; level++)
         {
-            float levelHp = 100f * (float)Math.Pow(1.55f, level - 1);
+            float levelHp = 100f * (float)Math.Pow(2.75f, level - 1);
             float levelSpeed = 5.8f * (1f + ((level - 1) * 0.035f));
             int levelReward = 5 + ((level - 1) * 2);
 
@@ -46,7 +46,7 @@ public static class MonsterDataStore
                     MonsterType = EnumMonsterType.Normal,
                     PrefabName = $"MOB_LV_{level:00}",
                     SpawnCount = NormalMonsterCount,
-                    Hp = levelHp * (1f + ((wave - 1) * 0.12f)),
+                    Hp = levelHp * (1f + ((wave - 1) * 0.33f)),
                     MoveSpeed = levelSpeed * (1f + ((wave - 1) * 0.02f)),
                     Reward = levelReward
                 });
@@ -60,7 +60,7 @@ public static class MonsterDataStore
                 MonsterType = EnumMonsterType.Boss,
                 PrefabName = $"MOB_BOSS_LV_{level:00}",
                 SpawnCount = 1,
-                Hp = levelHp * 12f,
+                Hp = levelHp * 12.5f,
                 MoveSpeed = levelSpeed * 0.82f,
                 Reward = levelReward * 20
             });

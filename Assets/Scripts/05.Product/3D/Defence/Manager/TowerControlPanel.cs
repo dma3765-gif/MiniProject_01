@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 /// <summary>
-/// 에디터에서 미리 생성된 타워 상세 UI를 갱신/제어
+/// 타워 상세 UI를 갱신/제어
 /// </summary>
 public sealed class TowerControlPanel : MonoBehaviour
 {
@@ -24,12 +24,12 @@ public sealed class TowerControlPanel : MonoBehaviour
 
     private const int PreviewLayer = 30;
 
-    #region Editor-created UI references
+    #region 인스펙터
 
-    [Header("Editor Generated Root")]
+    [Header("게임 오브젝트 루트")]
     [SerializeField] private GameObject _root;
     [SerializeField] private Canvas _canvas;
-    [Tooltip("하단 골드/스테이지/킬/라이프 상태 영역. 이 영역 위까지만 상세창을 배치합니다.")]
+    [Tooltip("하단 골드/스테이지/킬/라이프 상태 영역. 이 영역 위까지만 상세창을 배치")]
     [SerializeField] private RectTransform _bottomStatusArea;
 
     [Header("Texts")]
@@ -59,18 +59,19 @@ public sealed class TowerControlPanel : MonoBehaviour
     [SerializeField] private TextMeshProUGUI _sellLabel;
     [SerializeField] private TextMeshProUGUI _closeLabel;
 
-    [Header("Context-sensitive Button Sprites")]
+    [Header("Button Sprites")]
     [Tooltip("일반/고급 건설에 공통으로 사용하는 버튼 이미지")]
     [SerializeField] private Sprite _buildButtonSprite;
     [SerializeField] private Sprite _upgradeButtonSprite;
-    [Tooltip("무기 추가 전용 이미지가 준비되기 전까지 임시 Sprite를 지정합니다.")]
+    [Tooltip("무기 추가 전용 이미지가 준비되기 전까지 임시 Sprite를 지정")]
     [SerializeField] private Sprite _weaponButtonSprite;
 
     #endregion
 
     private TowerSelectionManager _selection;
+    private WeaponAddAttemptPanel _weaponAddAttemptPanel;
 
-    #region Preview runtime resources
+    #region 내부 변수
 
     private RenderTexture _previewTexture;
     private GameObject _previewTower;
@@ -88,14 +89,14 @@ public sealed class TowerControlPanel : MonoBehaviour
         if (!ValidateReferences())
         {
             CPrint.Error(
-                "TowerControlPanel UI 참조가 없습니다. " +
-                "Unity 메뉴 [Tools/Tower Defense/Create Tower Detail UI]를 먼저 실행하세요.",
+                "TowerControlPanel UI 참조가 없습니다 " +
                 this);
             enabled = false;
             return;
         }
 
         WireButtons();
+        ResolveWeaponAddAttemptPanel();
         FitPanelToCanvas();
         Hide();
     }
@@ -366,7 +367,7 @@ public sealed class TowerControlPanel : MonoBehaviour
 
     #endregion
 
-    #region Tower actions
+    #region 타워 액션
 
     private void Upgrade()
     {
@@ -390,12 +391,20 @@ public sealed class TowerControlPanel : MonoBehaviour
 
         if (tower != null)
         {
-            if (tower.CurrentLevel == 0) tower.TryConstruct(Costs.PremiumConstruction, true);
-            else tower.TryAddWeapon();
-        }
+            if (tower.CurrentLevel == 0)
+            {
+                tower.TryConstruct(Costs.PremiumConstruction, true);
+                InvalidateVisualPreview();
+                Refresh();
+                return;
+            }
 
-        InvalidateVisualPreview();
-        Refresh();
+            ResolveWeaponAddAttemptPanel();
+            if (_weaponAddAttemptPanel != null)
+            {
+                _weaponAddAttemptPanel.Show(tower);
+            }
+        }
     }
 
     private void Sell()
@@ -422,12 +431,13 @@ public sealed class TowerControlPanel : MonoBehaviour
     private void Close()
     {
         PlayMenuSelection();
+        if (_weaponAddAttemptPanel != null) _weaponAddAttemptPanel.Hide();
         _selection?.ClearSelection();
     }
 
     #endregion
 
-    #region Visual preview
+    #region 미리보기
 
     private void RefreshVisualPreview(SphereTowerBehaviour source)
     {
@@ -459,11 +469,20 @@ public sealed class TowerControlPanel : MonoBehaviour
         if (_previewTower != null) Destroy(_previewTower);
 
         _previewTower = Instantiate(
-            source.gameObject,
-            new Vector3(0f, -1000f, 0f),
-            Quaternion.Euler(0f, 155f, 0f));
+    source.gameObject,
+    new Vector3(0f, -1000f, 0f),
+    Quaternion.Euler(0f, 155f, 0f));
 
         _previewTower.name = "TowerVisualPreview";
+
+        Transform attackRangeVisual =
+            _previewTower.transform.Find("AttackRangeVisual");
+
+        if (attackRangeVisual != null)
+        {
+            DestroyImmediate(attackRangeVisual.gameObject);
+        }
+
         SetLayerRecursively(_previewTower, PreviewLayer);
         DisablePreviewBehaviours(_previewTower);
         DisablePreviewColliders(_previewTower);
@@ -584,6 +603,21 @@ public sealed class TowerControlPanel : MonoBehaviour
         if (button == null) return;
         Image image = button.targetGraphic as Image;
         if (image != null) image.color = color;
+    }
+
+    private void ResolveWeaponAddAttemptPanel()
+    {
+        if (_weaponAddAttemptPanel != null)
+        {
+            return;
+        }
+
+        GameObject canvasObject = GameObject.Find("UI/Canvas");
+        Transform panelTransform = canvasObject != null ? canvasObject.transform.Find("pnlWeaponAddAttempt") : null;
+        if (panelTransform != null)
+        {
+            _weaponAddAttemptPanel = panelTransform.GetComponent<WeaponAddAttemptPanel>();
+        }
     }
 
     private void FitPanelToCanvas()
