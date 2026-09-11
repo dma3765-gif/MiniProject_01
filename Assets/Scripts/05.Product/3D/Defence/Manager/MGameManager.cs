@@ -30,6 +30,7 @@ public class MGameManager : MonoBehaviour
     public TowerPlacementManager PlacementManager { get; private set; }
     public TowerSelectionManager SelectionManager { get; private set; }
     public AudioManager AudioManager { get; private set; }
+    public GameStateMenuManager StateMenuManager { get; private set; }
     public TMP_FontAsset UIFont { get { return _uiFont; } }
 
 #if UNITY_EDITOR
@@ -92,6 +93,12 @@ public class MGameManager : MonoBehaviour
             SelectionManager = gameObject.AddComponent<TowerSelectionManager>();
         }
         SelectionManager.Init(_placementCamera);
+
+        StateMenuManager = GetComponent<GameStateMenuManager>();
+        if (StateMenuManager == null)
+        {
+            StateMenuManager = gameObject.AddComponent<GameStateMenuManager>();
+        }
     }
 
     private void Start()

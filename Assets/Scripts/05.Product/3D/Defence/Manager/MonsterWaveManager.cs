@@ -8,7 +8,7 @@ using UnityEngine;
 /// </summary>
 public class MonsterWaveManager : MonoBehaviour
 {
-    private const int START_WAVE_STAGE = 5; // 디버그용 시작 웨이브 인덱스, 0부터 시작 
+    private const int START_WAVE_STAGE = 1; // 디버그용 시작 웨이브 인덱스, 0부터 시작 
 
     #region 인스펙터
     [SerializeField] private float _normalSpawnInterval = 0.35f;
@@ -29,6 +29,7 @@ public class MonsterWaveManager : MonoBehaviour
 
     public bool IsRunning { get { return _isRunning; } }
     public int CurrentWaveNumber { get { return Mathf.Clamp(_waveIndex + 1, 1, MonsterDataStore.WaveList.Count); } }
+    public int CurrentWaveIndex { get { return Mathf.Clamp(_waveIndex, 0, MonsterDataStore.WaveList.Count - 1); } }
     public int MaxWaveCount { get { return MonsterDataStore.WaveList.Count; } }
 
     public int CurrentMonsterTotal { get { return _currentMonsterTotal; } }
@@ -82,6 +83,45 @@ public class MonsterWaveManager : MonoBehaviour
         }
 
         StartCoroutine(RunWaveLoop());
+    }
+
+    public bool JumpToWaveIndex(int waveIndex)
+    {
+        if (waveIndex < 0 || waveIndex >= MonsterDataStore.WaveList.Count)
+        {
+            return false;
+        }
+
+        StopAllCoroutines();
+        _isRunning = false;
+        _gameLost = false;
+        _waveIndex = waveIndex;
+        _currentMonsterTotal = 0;
+        _currentMonsterKilled = 0;
+        _currentMonsterEscaped = 0;
+
+        MonsterBehaviour[] monsters = FindObjectsOfType<MonsterBehaviour>();
+        for (int i = 0; i < monsters.Length; i++)
+        {
+            if (monsters[i] != null)
+            {
+                Destroy(monsters[i].gameObject);
+            }
+        }
+
+        ProjectileBehaviour[] projectiles = FindObjectsOfType<ProjectileBehaviour>();
+        for (int i = 0; i < projectiles.Length; i++)
+        {
+            if (projectiles[i] != null)
+            {
+                Destroy(projectiles[i].gameObject);
+            }
+        }
+
+        MGameManager.Instance.DefenceManager.ClearMonsters();
+        MonsterProgressChanged?.Invoke(0, 0, 0);
+        StartGame();
+        return true;
     }
 
     private IEnumerator RunWaveLoop()

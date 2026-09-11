@@ -18,7 +18,9 @@ public class UIGameMenuManager : MonoBehaviour
     private TextMeshProUGUI _lblGold;
     private TextMeshProUGUI _lblStage;
     private TextMeshProUGUI _lblKill;
-    private TextMeshProUGUI _lblLife; 
+    private TextMeshProUGUI _lblLife;
+    private TMP_InputField _txtDebugWaveIndex;
+    private Button _btnDebugWave; 
     #endregion
 
     private void Awake()
@@ -42,9 +44,12 @@ public class UIGameMenuManager : MonoBehaviour
         _lblStage = uiCanvas.transform.Find("pnlBottom/lblStage")?.GetComponent<TextMeshProUGUI>();
         _lblKill = uiCanvas.transform.Find("pnlBottom/lblKill")?.GetComponent<TextMeshProUGUI>();
         _lblLife = uiCanvas.transform.Find("pnlBottom/lblLife")?.GetComponent<TextMeshProUGUI>();
+        _txtDebugWaveIndex = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/txtWaveIndex")?.GetComponent<TMP_InputField>();
+        _btnDebugWave = uiCanvas.transform.Find("pnlLeft/pnlDebugWave/btnMoveWave")?.GetComponent<Button>();
 
         if (_btnBuildTower != null) _btnBuildTower.onClick.AddListener(ClickBuild);
         if (_btnStartWave != null) _btnStartWave.onClick.AddListener(ClickStartWave);
+        if (_btnDebugWave != null) _btnDebugWave.onClick.AddListener(ClickDebugWave);
     }
 
     private void Start()
@@ -104,6 +109,24 @@ public class UIGameMenuManager : MonoBehaviour
 
         MGameManager.Instance.AudioManager.PlayMenuSelection();
         MGameManager.Instance.WaveManager.StartGame();
+    }
+
+    public void ClickDebugWave()
+    {
+        if (MGameManager.Instance == null || _txtDebugWaveIndex == null)
+        {
+            return;
+        }
+
+        if (!int.TryParse(_txtDebugWaveIndex.text, out int waveIndex))
+        {
+            return;
+        }
+
+        if (MGameManager.Instance.WaveManager.JumpToWaveIndex(waveIndex))
+        {
+            MGameManager.Instance.AudioManager.PlayMenuSelection();
+        }
     }
 
     private void OnWaveStarted(MonsterWaveData data)

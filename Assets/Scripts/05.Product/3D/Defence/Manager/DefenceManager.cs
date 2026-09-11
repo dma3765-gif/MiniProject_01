@@ -179,7 +179,7 @@ public class DefenceManager : AManagerBase
         Lives = Math.Max(0, Lives - 1);
         LivesChanged?.Invoke(Lives);
         MonsterReachedGoal?.Invoke(monster);
-        if (Lives == 0 && !_isGameLost)
+        if ((Lives == 0 || monster.MonsterType == EnumMonsterType.Boss) && !_isGameLost)
         {
             _isGameLost = true;
             if (AudioManager.Instance != null)
@@ -188,6 +188,18 @@ public class DefenceManager : AManagerBase
             }
             GameLost?.Invoke();
         }
+    }
+
+    public void ClearMonsters()
+    {
+        for (int i = _monsterList.Count - 1; i >= 0; i--)
+        {
+            AMonsterBase monster = _monsterList[i];
+            monster.Died -= OnMonsterDied;
+            monster.ReachedGoal -= OnMonsterReachedGoal;
+        }
+        _monsterList.Clear();
+        _projectileList.Clear();
     }
 
     private void OnTowerSold(ATowerBase tower)
