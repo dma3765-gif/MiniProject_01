@@ -39,9 +39,13 @@ public sealed class ProjectileBehaviour : MonoBehaviour
         _lastModelPosition = currentPos;
         if (_model.IsCompleted)
         {
-            if (!_playedHitEffect)
+            if (!_playedHitEffect && _model.DidHitTarget)
             {
                 PlayHit_01_Effect();
+                if (AudioManager.Instance != null)
+                {
+                    AudioManager.Instance.PlayTowerHit();
+                }
                 _playedHitEffect = true;
             }
 

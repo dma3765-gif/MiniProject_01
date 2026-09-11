@@ -26,7 +26,24 @@ public class MGameManager : MonoBehaviour
     [Tooltip("게임 씬용 배경음입니다. 빌드에 포함되도록 씬에서 직접 참조합니다.")]
     [SerializeField] private AudioClip _gameMusicClip;
 
+    private bool _isPaused;
+    private const string GameSpeedKey = "GameSpeed";
+
     public static MGameManager Instance { get; private set; }
+
+    public static float SavedGameSpeed
+    {
+        get
+        {
+            return Mathf.Clamp(
+                PlayerPrefs.GetFloat(
+                    GameSpeedKey,
+                    1f),
+                1f,
+                4f);
+        }
+    }
+
     public DefenceManager DefenceManager { get; private set; }
     public MonsterWaveManager WaveManager { get; private set; }
     public TowerPlacementManager PlacementManager { get; private set; }
@@ -38,7 +55,10 @@ public class MGameManager : MonoBehaviour
     {
         get { return _gameSpeed; }
     }
-
+    public bool IsPaused
+    {
+        get { return _isPaused; }
+    }
 
 
 #if UNITY_EDITOR
@@ -72,6 +92,9 @@ public class MGameManager : MonoBehaviour
         }
 
         Instance = this;
+
+        _gameSpeed = Mathf.Clamp(PlayerPrefs.GetFloat(GameSpeedKey, _gameSpeed), 1f, 4f);
+
         AudioManager = GetComponent<AudioManager>();
         if (AudioManager == null)
         {
@@ -131,9 +154,70 @@ public class MGameManager : MonoBehaviour
         }
     }
 
+    public static void SaveGameSpeed(float speed)
+    {
+        float savedSpeed =
+            Mathf.Clamp(
+                Mathf.Round(speed),
+                1f,
+                4f);
+
+        PlayerPrefs.SetFloat(
+            GameSpeedKey,
+            savedSpeed);
+
+        PlayerPrefs.Save();
+    }
+
     public void SetGameSpeed(float speed)
     {
-        _gameSpeed = Mathf.Max(0.1f, speed);
+        _gameSpeed =
+            Mathf.Clamp(
+                Mathf.Round(speed),
+                1f,
+                4f);
+
+        SaveGameSpeed(_gameSpeed);
+
+        if (!_isPaused)
+        {
+            Time.timeScale =
+                _gameSpeed;
+        }
+    }
+
+    public void SetDebugGameSpeed(float speed)
+    {
+        _gameSpeed =
+            Mathf.Max(
+                0.1f,
+                speed);
+
+        if (!_isPaused)
+        {
+            Time.timeScale = _gameSpeed;
+        }
+    }
+
+    public void ResetDebugGameSpeed()
+    {
+        _gameSpeed = SavedGameSpeed;
+
+        if (!_isPaused)
+        {
+            Time.timeScale = _gameSpeed;
+        }
+    }
+
+    public void PauseGame()
+    {
+        _isPaused = true;
+        Time.timeScale = 0f;
+    }
+
+    public void ResumeGame()
+    {
+        _isPaused = false;
         Time.timeScale = _gameSpeed;
     }
 }

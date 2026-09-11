@@ -17,6 +17,7 @@ public sealed class AudioManager : MonoBehaviour
     public static AudioManager Instance { get; private set; }
 
     [SerializeField, Min(1)] private int _maxTowerConcurrentSound = 3;
+    [SerializeField, Min(1)] private int _maxTowerHitConcurrentSound = 2;
 
     private readonly List<TowerAttackSoundRequest> _towerAttackRequestList =
         new List<TowerAttackSoundRequest>();
@@ -85,7 +86,16 @@ public sealed class AudioManager : MonoBehaviour
     private AudioSource _sfxSource;
     private AudioSource _musicSource;
 
-    private int _towerConcurrentSoundCount;
+    private int _towerAttackConcurrentSoundCount;
+    private int _towerHitConcurrentSoundCount;
+
+    private const string MusicVolumeKey = "Audio.MusicVolumePercent";
+    private const string UIVolumeKey = "Audio.UIVolumePercent";
+    private const string SFXVolumeKey = "Audio.SFXVolumePercent";
+
+    public static float MusicVolumePercent { get; private set; } = 1f;
+    public static float UIVolumePercent { get; private set; } = 1f;
+    public static float SFXVolumePercent { get; private set; } = 1f;
 
     private void Awake()
     {
@@ -96,9 +106,10 @@ public sealed class AudioManager : MonoBehaviour
         }
 
         Instance = this;
-        _uiSource = CreateSource("UI Audio", _uiMixerGroup, _uiVolume);
-        _sfxSource = CreateSource("SFX Audio", _sfxMixerGroup, _sfxVolume);
-        _musicSource = CreateSource("Background Music", _sfxMixerGroup, _musicVolume);
+        LoadVolumeSettings();
+        _uiSource = CreateSource("UI Audio", _uiMixerGroup, _uiVolume * UIVolumePercent);
+        _sfxSource = CreateSource("SFX Audio", _sfxMixerGroup, _sfxVolume * SFXVolumePercent);
+        _musicSource = CreateSource("Background Music", _sfxMixerGroup, _musicVolume * MusicVolumePercent);
         _musicSource.loop = true;
     }
 
@@ -129,7 +140,7 @@ public sealed class AudioManager : MonoBehaviour
         }
 
         AudioClip clip = _towerHitClips[Random.Range(0, _towerHitClips.Length)];
-        PlayTowerLimited(clip);
+        PlayTowerHitLimited(clip);
     }
     public void PlayTowerUpgrade() { Play(_uiSource, _towerUpgradeClip); }
     public void PlayTowerConstruction() { Play(_sfxSource, _towerConstructionClip); }
@@ -166,6 +177,13 @@ public sealed class AudioManager : MonoBehaviour
             return a.SoundIndex.CompareTo(b.SoundIndex);
         });
 
+        int availableCount = Mathf.Max(0, _maxTowerConcurrentSound - _towerAttackConcurrentSoundCount);
+        if (availableCount <= 0)
+        {
+            _towerAttackRequestList.Clear();
+            return;
+        }
+
         List<TowerAttackSoundRequest> selectedList = new List<TowerAttackSoundRequest>();
 
         HashSet<long> selectedTypeSet = new HashSet<long>();
@@ -186,19 +204,19 @@ public sealed class AudioManager : MonoBehaviour
             selectedList.Add(request);
             selectedTypeSet.Add(key);
 
-            if (selectedList.Count >= _maxTowerConcurrentSound)
+            if (selectedList.Count >= availableCount)
             {
                 break;
             }
         }
 
-        if (selectedList.Count < _maxTowerConcurrentSound)
+        if (selectedList.Count < availableCount)
         {
             for (int i = 0; i < _towerAttackRequestList.Count; i++)
             {
                 TowerAttackSoundRequest request = _towerAttackRequestList[i];
 
-                if (selectedList.Count >= _maxTowerConcurrentSound)
+                if (selectedList.Count >= availableCount)
                 {
                     break;
                 }
@@ -232,7 +250,9 @@ public sealed class AudioManager : MonoBehaviour
             return;
         }
 
+        _towerAttackConcurrentSoundCount++;
         _sfxSource.PlayOneShot(clip, 0.5f);
+        StartCoroutine(ReleaseTowerAttackSoundAfter(clip.length));
     }
 
     public void SetGameMusicClip(AudioClip clip)
@@ -255,27 +275,66 @@ public sealed class AudioManager : MonoBehaviour
         _musicSource.Play();
     }
 
-    private void PlayTowerLimited(AudioClip clip)
+    private void PlayTowerHitLimited(AudioClip clip)
     {
-        if (clip == null)
+        if (clip == null || _towerHitConcurrentSoundCount >= _maxTowerHitConcurrentSound)
         {
             return;
         }
 
-        if (_towerConcurrentSoundCount >= _maxTowerConcurrentSound)
-        {
-            return;
-        }
-
-        _towerConcurrentSoundCount++;
+        _towerHitConcurrentSoundCount++;
         _sfxSource.PlayOneShot(clip);
-        StartCoroutine(ReleaseTowerSoundAfter(clip.length));
+        StartCoroutine(ReleaseTowerHitSoundAfter(clip.length));
     }
 
-    private System.Collections.IEnumerator ReleaseTowerSoundAfter(float duration)
+    private System.Collections.IEnumerator ReleaseTowerAttackSoundAfter(float duration)
     {
         yield return new WaitForSecondsRealtime(duration);
-        _towerConcurrentSoundCount = Mathf.Max(0, _towerConcurrentSoundCount - 1);
+        _towerAttackConcurrentSoundCount = Mathf.Max(0, _towerAttackConcurrentSoundCount - 1);
+    }
+
+    private System.Collections.IEnumerator ReleaseTowerHitSoundAfter(float duration)
+    {
+        yield return new WaitForSecondsRealtime(duration);
+        _towerHitConcurrentSoundCount = Mathf.Max(0, _towerHitConcurrentSoundCount - 1);
+    }
+
+    public static void SetMusicVolumePercent(float value)
+    {
+        MusicVolumePercent = Mathf.Clamp01(value);
+        PlayerPrefs.SetFloat(MusicVolumeKey, MusicVolumePercent);
+        PlayerPrefs.Save();
+        if (Instance != null) Instance.ApplyVolumeSettings();
+    }
+
+    public static void SetUIVolumePercent(float value)
+    {
+        UIVolumePercent = Mathf.Clamp01(value);
+        PlayerPrefs.SetFloat(UIVolumeKey, UIVolumePercent);
+        PlayerPrefs.Save();
+        if (Instance != null) Instance.ApplyVolumeSettings();
+    }
+
+    public static void SetSFXVolumePercent(float value)
+    {
+        SFXVolumePercent = Mathf.Clamp01(value);
+        PlayerPrefs.SetFloat(SFXVolumeKey, SFXVolumePercent);
+        PlayerPrefs.Save();
+        if (Instance != null) Instance.ApplyVolumeSettings();
+    }
+
+    private static void LoadVolumeSettings()
+    {
+        MusicVolumePercent = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, 1f));
+        UIVolumePercent = Mathf.Clamp01(PlayerPrefs.GetFloat(UIVolumeKey, 1f));
+        SFXVolumePercent = Mathf.Clamp01(PlayerPrefs.GetFloat(SFXVolumeKey, 1f));
+    }
+
+    private void ApplyVolumeSettings()
+    {
+        if (_musicSource != null) _musicSource.volume = _musicVolume * MusicVolumePercent;
+        if (_uiSource != null) _uiSource.volume = _uiVolume * UIVolumePercent;
+        if (_sfxSource != null) _sfxSource.volume = _sfxVolume * SFXVolumePercent;
     }
 
     private AudioSource CreateSource(string sourceName, AudioMixerGroup group, float volume)

@@ -145,6 +145,13 @@ public sealed class TowerControlPanel : MonoBehaviour
         {
             _root.SetActive(false);
         }
+
+        ResolveWeaponAddAttemptPanel();
+
+        if (_weaponAddAttemptPanel != null)
+        {
+            _weaponAddAttemptPanel.Hide();
+        }
     }
 
     private bool ValidateReferences()
@@ -431,7 +438,6 @@ public sealed class TowerControlPanel : MonoBehaviour
     private void Close()
     {
         PlayMenuSelection();
-        if (_weaponAddAttemptPanel != null) _weaponAddAttemptPanel.Hide();
         _selection?.ClearSelection();
     }
 

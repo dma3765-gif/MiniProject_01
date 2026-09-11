@@ -32,9 +32,33 @@ public static class MonsterDataStore
 
         for (int level = 1; level <= MaxLevel; level++)
         {
-            float levelHp = 100f * (float)Math.Pow(2.75f, level - 1);
+            float hpLevelGap = 2.85f;
+
+            switch (level)
+            {
+                case 2:
+                    hpLevelGap = 2.75f;
+                    break;
+                case 3:
+                    hpLevelGap = 2.5f;
+                    break;
+                case 4:
+                    hpLevelGap = 2.3f;
+                    break;
+                case 5:
+                    hpLevelGap = 2f;
+                    break;
+                case 6:
+                    hpLevelGap = 1.95f;
+                    break;
+                case 7:
+                    hpLevelGap = 1.9f;
+                    break;
+            }
+
+            float levelHp = 100f * (float)Math.Pow(hpLevelGap + ((MaxLevel - level) * 0.1), level - 1);
             float levelSpeed = 5.8f * (1f + ((level - 1) * 0.035f));
-            int levelReward = 5 + ((level - 1) * 2);
+            int levelReward = 5 + ((level - 1) * 2) + level;
 
             for (int wave = 1; wave <= NormalWaveCount; wave++)
             {
@@ -48,7 +72,7 @@ public static class MonsterDataStore
                     SpawnCount = NormalMonsterCount,
                     Hp = levelHp * (1f + ((wave - 1) * 0.33f)),
                     MoveSpeed = levelSpeed * (1f + ((wave - 1) * 0.02f)),
-                    Reward = levelReward
+                    Reward = levelReward + level
                 });
             }
 
@@ -60,9 +84,9 @@ public static class MonsterDataStore
                 MonsterType = EnumMonsterType.Boss,
                 PrefabName = $"MOB_BOSS_LV_{level:00}",
                 SpawnCount = 1,
-                Hp = levelHp * 12.5f,
+                Hp = levelHp * 11.5f,
                 MoveSpeed = levelSpeed * 0.82f,
-                Reward = levelReward * 20
+                Reward = levelReward * (20 + level)
             });
         }
 

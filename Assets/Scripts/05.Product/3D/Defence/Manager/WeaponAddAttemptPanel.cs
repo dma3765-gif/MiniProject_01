@@ -168,7 +168,7 @@ public sealed class WeaponAddAttemptPanel : MonoBehaviour
 
         while (elapsed < duration)
         {
-            elapsed += Time.unscaledDeltaTime;
+            elapsed += Time.deltaTime;
             float normalized = Mathf.Clamp01(elapsed / duration);
             if (_progress != null) _progress.value = normalized;
             if (_progressText != null) _progressText.text = $"{Mathf.RoundToInt(normalized * 100f)}%";

@@ -113,6 +113,56 @@ public class UIGameMenuManager : MonoBehaviour
         {
             ToggleDebugPanel();
         }
+
+        UpdateTowerDebugCheat();
+    }
+
+    private void UpdateTowerDebugCheat()
+    {
+        bool isCtrl =
+            Input.GetKey(KeyCode.LeftControl) ||
+            Input.GetKey(KeyCode.RightControl);
+
+        if (isCtrl && Input.GetKeyDown(KeyCode.BackQuote))
+        {
+            SphereTowerBehaviour.DebugForcedTier = -1;
+            SphereTowerBehaviour.DebugWeaponUpgradeResult = -1;
+            MGameManager.Instance?.ResetDebugGameSpeed();
+
+            Debug.Log("Tower Debug Cheat Reset");
+            return;
+        }
+
+        if (isCtrl && Input.GetKeyDown(KeyCode.Alpha1))
+        {
+            SphereTowerBehaviour.DebugForcedTier = 0;
+            Debug.Log("Tower Tier Cheat: 하급");
+        }
+        else if (isCtrl && Input.GetKeyDown(KeyCode.Alpha2))
+        {
+            SphereTowerBehaviour.DebugForcedTier = 1;
+            Debug.Log("Tower Tier Cheat: 중급");
+        }
+        else if (isCtrl && Input.GetKeyDown(KeyCode.Alpha3))
+        {
+            SphereTowerBehaviour.DebugForcedTier = 2;
+            Debug.Log("Tower Tier Cheat: 상급");
+        }
+        else if (isCtrl && Input.GetKeyDown(KeyCode.Alpha4))
+        {
+            SphereTowerBehaviour.DebugForcedTier = 3;
+            Debug.Log("Tower Tier Cheat: 최상급");
+        }
+        else if (isCtrl && Input.GetKeyDown(KeyCode.Alpha5))
+        {
+            SphereTowerBehaviour.DebugWeaponUpgradeResult = 1;
+            Debug.Log("Weapon Upgrade Cheat: 무조건 성공");
+        }
+        else if (isCtrl && Input.GetKeyDown(KeyCode.Alpha6))
+        {
+            SphereTowerBehaviour.DebugWeaponUpgradeResult = 0;
+            Debug.Log("Weapon Upgrade Cheat: 무조건 실패");
+        }
     }
 
     private void ToggleDebugPanel()
@@ -264,6 +314,6 @@ public class UIGameMenuManager : MonoBehaviour
             return;
         }
 
-        MGameManager.Instance.SetGameSpeed(speed);
+        MGameManager.Instance.SetDebugGameSpeed(speed);
     }
 }

@@ -7,6 +7,9 @@ using UnityEngine;
 /// </summary>
 public sealed class SphereTowerBehaviour : MonoBehaviour
 {
+    public static int DebugForcedTier = -1;
+    public static int DebugWeaponUpgradeResult = -1;
+
     private const int MaxWeaponCount = 10;
     private const string MaterialFolder = "Assets/Resource/Tower/Materials";
 
@@ -138,7 +141,32 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         }
     }
 
-    public int AddWeaponCost { get { return !CanAddWeapon ? 0 : Mathf.RoundToInt((20 + CurrentLevel * 12) * TierCostMultiplier); } }
+    public int AddWeaponCost
+    {
+        get
+        {
+            if (!CanAddWeapon)
+            {
+                return 0;
+            }
+
+            int normalCost =
+                Mathf.RoundToInt(
+                    (20 + CurrentLevel * 12) *
+                    TierCostMultiplier);
+
+            float costRate =
+                Mathf.Max(
+                    0.1f,
+                    1f - (_weaponAddFailureCount * 0.1f));
+
+            return Mathf.Max(
+                1,
+                Mathf.RoundToInt(
+                    normalCost *
+                    costRate));
+        }
+    }
     public float AddWeaponSuccessRate { get { return Mathf.Clamp(100f - CurrentWeaponCount * 10f - CurrentLevel * 0.2f, 0f, 100f); } }
     public int NextWeaponCount { get { return CurrentLevel >= MaximumLevel ? CurrentWeaponCount : GetLevelData(CurrentLevel + 1).WeaponCount; } }
     public float NextAttackRange
@@ -198,6 +226,8 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
     private int _totalInvestment;
     private bool _premiumConstruction;
     private int _constructionCost;
+    private float _weaponFirePhaseOffset;
+    private int _weaponAddFailureCount;
 
     private GameObject _attackRangeObject;
     private MeshRenderer _attackRangeRenderer;
@@ -505,12 +535,26 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
             return false;
         }
 
-        success = UnityEngine.Random.value * 100f < AddWeaponSuccessRate;
+        if (DebugWeaponUpgradeResult == 1)
+        {
+            success = true;
+        }
+        else if (DebugWeaponUpgradeResult == 0)
+        {
+            success = false;
+        }
+        else
+        {
+            success = UnityEngine.Random.value * 100f < AddWeaponSuccessRate;
+        }
+
         if (!success)
         {
+            _weaponAddFailureCount++;
             return true;
         }
 
+        _weaponAddFailureCount = 0;
         _totalInvestment += cost;
         CreateWeapons(CurrentWeaponCount + 1);
         return true;
@@ -715,7 +759,11 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
                 _boostTime,
                 _boostVerticalSpeed);
 
-            weaponModel.SetInitialFireDelay(weaponIndex == 0 ? 0f : UnityEngine.Random.Range(0.5f, 2f));
+            float fireSpread = Mathf.Max(0.15f, Mathf.Min(AttackInterval, 2f));
+            float normalizedIndex = desiredCount <= 1 ? 0f : weaponIndex / (float)desiredCount;
+            float initialDelay = _weaponFirePhaseOffset + normalizedIndex * fireSpread;
+            initialDelay += UnityEngine.Random.Range(0f, 0.08f);
+            weaponModel.SetInitialFireDelay(initialDelay);
             Transform weaponTransform = weaponObject.transform;
             Action<Projectile> handler = projectile => OnProjectileCreated(projectile, weaponTransform);
             weaponModel.ProjectileCreated += handler;
@@ -856,6 +904,7 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         );
 
         _rolledBaseAttackInterval = RollAttackIntervalByTier(tier);
+        _weaponFirePhaseOffset = UnityEngine.Random.Range(0f, Mathf.Min(0.5f, _rolledBaseAttackInterval));
 
         float referenceInterval = Mathf.Max(0.01f, _attackSpeedDamageReferenceInterval);
         float speedCompensation = _rolledBaseAttackInterval / referenceInterval;
@@ -902,11 +951,18 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
 
     private int RollTier()
     {
+        if (DebugForcedTier >= 0 && DebugForcedTier <= 3)
+        {
+            return DebugForcedTier;
+        }
+
         int roll = UnityEngine.Random.Range(0, 100);
+
         if (_premiumConstruction)
         {
             return roll < 35 ? 0 : roll < 70 ? 1 : roll < 92 ? 2 : 3;
         }
+
         return roll < 60 ? 0 : roll < 85 ? 1 : roll < 97 ? 2 : 3;
     }
 
@@ -962,7 +1018,6 @@ public sealed class SphereTowerBehaviour : MonoBehaviour
         if (AudioManager.Instance != null)
         {
             AudioManager.Instance.PlayTowerAttack(_level + 1, _level);
-            AudioManager.Instance.PlayTowerHit();
         }
 
         if (_projectilePrefab == null)

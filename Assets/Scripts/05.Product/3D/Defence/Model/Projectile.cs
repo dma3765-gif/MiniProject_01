@@ -34,6 +34,7 @@ public sealed class Projectile : ITickable
     public float Speed { get; private set; }
     public float Damage { get; private set; }
     public bool IsCompleted { get; private set; }
+    public bool DidHitTarget { get; private set; }
     public IDamageable Target { get { return _target; } }
 
     public Projectile(WorldPosition origin, IDamageable target, Func<WorldPosition> targetPositionProvider, float speed, float damage, float turningSpeedDeg = 360f, float arcHeight = 1f, float boostTime = 0f, float boostVerticalSpeed = 0f)
@@ -215,6 +216,7 @@ public sealed class Projectile : ITickable
             if (_target != null)
             {
                 _target.TakeDamage(Damage);
+                DidHitTarget = true;
             }
 
             IsCompleted = true;

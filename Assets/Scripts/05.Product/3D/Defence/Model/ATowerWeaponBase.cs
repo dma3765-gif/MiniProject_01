@@ -7,11 +7,9 @@ public abstract class ATowerWeaponBase : ITickable
     private Func<WorldPosition> _positionProvider;
     private Func<float> _rangeProvider;
     private Func<WorldPosition, float, AMonsterBase> _targetProvider;
+
     private float _initialFireDelay;
     private bool _hasStartedFiring;
-
-    private const float InitialFireDelayMin = 0.5f;
-    private const float InitialFireDelayMax = 2f;
 
     public float AttackInterval { get; private set; }
     public float CooldownRemaining { get; private set; }
@@ -19,12 +17,13 @@ public abstract class ATowerWeaponBase : ITickable
     protected ATowerWeaponBase(float attackInterval)
     {
         AttackInterval = Math.Max(0.01f, attackInterval);
-
-        _initialFireDelay = InitialFireDelayMin +
-            (float)_random.NextDouble() * (InitialFireDelayMax - InitialFireDelayMin);
+        _initialFireDelay = 0f;
     }
 
-    internal void Bind(Func<WorldPosition> positionProvider, Func<float> rangeProvider, Func<WorldPosition, float, AMonsterBase> targetProvider)
+    internal void Bind(
+        Func<WorldPosition> positionProvider,
+        Func<float> rangeProvider,
+        Func<WorldPosition, float, AMonsterBase> targetProvider)
     {
         _positionProvider = positionProvider;
         _rangeProvider = rangeProvider;
@@ -33,12 +32,18 @@ public abstract class ATowerWeaponBase : ITickable
 
     public void Tick(float deltaTime)
     {
-        if (_targetProvider == null || deltaTime <= 0f)
+        if (_targetProvider == null ||
+            _positionProvider == null ||
+            _rangeProvider == null ||
+            deltaTime <= 0f)
         {
             return;
         }
 
-        AMonsterBase target = _targetProvider(_positionProvider(), _rangeProvider());
+        WorldPosition origin = _positionProvider();
+
+        AMonsterBase target = _targetProvider(origin, _rangeProvider());
+
         if (target == null)
         {
             return;
@@ -48,19 +53,19 @@ public abstract class ATowerWeaponBase : ITickable
         {
             _hasStartedFiring = true;
             CooldownRemaining = _initialFireDelay;
+        }
+
+        if (CooldownRemaining > 0f)
+        {
+            CooldownRemaining = Math.Max(0f, CooldownRemaining - deltaTime);
+
             if (CooldownRemaining > 0f)
             {
                 return;
             }
         }
 
-        CooldownRemaining = Math.Max(0f, CooldownRemaining - deltaTime);
-        if (CooldownRemaining > 0f)
-        {
-            return;
-        }
-
-        Fire(target, _positionProvider());
+        Fire(target, origin);
 
         float intervalVariation = 0.9f + (float)_random.NextDouble() * 0.2f;
 
